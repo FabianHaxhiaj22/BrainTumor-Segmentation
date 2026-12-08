@@ -1,0 +1,47 @@
+# Baseline: SegResNet on MSD Task01, WT/TC/ET as 3 sigmoid channels.
+# Sized for an 8 GB GPU (RTX 3070): 128^3 patches, batch size 1, mixed precision.
+# Override any value on the command line, e.g. --set train.epochs=2 data.max_train_cases=8
+run_name: segresnet_baseline
+seed: 42
+deterministic: false   # true = bitwise-repeatable cuDNN kernels, slower
+
+data:
+  source: msd           # msd | brats2023
+  root: data/raw
+  split: splits/msd_task01.json
+  patch_size: [128, 128, 128]
+  spacing: [1.0, 1.0, 1.0]
+  batch_size: 1
+  num_workers: 8
+  cache_dir: null       # e.g. data/cache: caches preprocessing on disk (~58 MB per case)
+  max_train_cases: null
+  max_val_cases: null
+
+model:
+  name: segresnet       # segresnet | unet
+  init_filters: 16
+  dropout: 0.2
+  blocks_down: [1, 2, 2, 4]
+  blocks_up: [1, 1, 1]
+
+optim:
+  lr: 2.0e-4
+  weight_decay: 1.0e-5
+  lambda_dice: 1.0
+  lambda_bce: 1.0
+
+train:
+  epochs: 200
+  amp: true
+  val_every: 5
+  grad_clip: 1.0
+  steps_per_epoch: null
+
+val:
+  sw_batch_size: 2
+  overlap: 0.5
+  threshold: 0.5
+
+output:
+  checkpoint_dir: checkpoints
+  log_dir: outputs/runs

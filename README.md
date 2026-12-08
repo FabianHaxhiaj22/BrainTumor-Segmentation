@@ -17,8 +17,9 @@ Train and evaluate a 3D deep learning model that segments brain tumor sub-region
 multi-modal MRI, report per-region accuracy honestly, and present the result in a small
 interactive web demo.
 
-**Status:** M1, data pipeline on the MSD Task01_BrainTumour set (download, preprocessing,
-label mapping, fixed split, previews). No model yet; see [docs/PLAN.md](docs/PLAN.md) for milestones.
+**Status:** M1 (data pipeline and [data card](docs/DATA.md)) done on the MSD
+Task01_BrainTumour set. M3 baseline training code is in place and smoke-tested; the full
+training run is next. No results yet. See [docs/PLAN.md](docs/PLAN.md) for milestones.
 
 ## Dataset
 
@@ -71,7 +72,13 @@ uv run --extra cu134 python -m brats_seg.split --source msd --seed 42
 
 # 3. Save PNG previews with the WT/TC/ET mask overlaid to outputs/previews/
 uv run --extra cu134 python -m brats_seg.preview --n 4
+
+# 4. Exploratory statistics: outputs/eda/ (CSV + summary) and docs/figures/
+uv run --extra cu134 python -m brats_seg.eda
 ```
+
+Dataset facts (license, label convention, split sizes, region volumes, intensity ranges and
+quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/DATA.md)**.
 
 | Module | What it does |
 |---|---|
@@ -81,17 +88,61 @@ uv run --extra cu134 python -m brats_seg.preview --n 4
 | `brats_seg.split` | Seeded train/val/test split (70/15/15) at patient level, saved as JSON with case IDs only. |
 | `brats_seg.datasets` | Builds train/val/test MONAI datasets from a source and a split file, optionally caching preprocessing on disk. |
 | `brats_seg.preview` | Writes PNG previews (axial, coronal, sagittal) of preprocessed cases with the regions overlaid. |
+| `brats_seg.eda` | Per-case geometry, region volumes, intensity percentiles and sequence coverage, plus the data-card figures. |
 
 To switch to BraTS later, put the case folders under `data/raw/`, write a split with
 `--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
+
+## Baseline training (M3)
+
+**Model: [SegResNet](https://arxiv.org/abs/1810.11654)** (MONAI), a 3D encoder-decoder
+U-Net with residual blocks. I chose it over MONAI's plain `UNet` because:
+
+- It was designed for this exact task. It won BraTS 2018 and uses the same 4 MRI inputs and
+  3 overlapping sigmoid outputs as this project. It is also the network in MONAI's BraTS
+  tutorial and one of the main networks in Auto3DSeg, so the setup is well tested.
+- It uses GroupNorm, which works at batch size 1, the batch size that fits 128³ patches on
+  an 8 GB card.
+- It is small: 4.7 M parameters with 16 initial filters. Measured on the RTX 3070 it peaks at
+  **3.6 GB** of GPU memory with mixed precision, leaving headroom next to the desktop.
+
+`UNet` stays available as a comparison (`--set model.name=unet`).
+
+| Setting | Value |
+|---|---|
+| Input / output | 4 channels (FLAIR, T1, T1c, T2) → 3 sigmoid channels (WT, TC, ET) |
+| Patches | random 128³, batch size 1, flips and intensity jitter |
+| Loss | soft Dice + binary cross-entropy, per channel |
+| Optimizer | AdamW, lr 2e-4, weight decay 1e-5, cosine schedule, gradient clipping at 1.0 |
+| Precision | mixed (fp16 autocast + GradScaler) |
+| Validation | every 5 epochs; sliding window (128³, overlap 0.5, Gaussian blending) on whole volumes; Dice per region (empty ground truth scores 1 if the prediction is also empty) |
+| Reproducibility | seed 42 for Python, NumPy, torch and data loading; config saved next to the log |
+
+All hyperparameters live in [`configs/segresnet_baseline.yaml`](configs/segresnet_baseline.yaml).
+Any of them can be overridden on the command line with `--set key.sub=value`.
+
+```bash
+# Smoke test: 2 epochs on 16 train / 4 val cases (~1.5 min on an RTX 3070)
+uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml     --set run_name=smoke train.epochs=2 train.val_every=1 data.max_train_cases=16 data.max_val_cases=4
+
+# Full baseline: 200 epochs on all 338 training cases (~13 h on an RTX 3070)
+uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml
+
+# Resume after an interruption
+uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml --resume
+```
+
+Outputs (git-ignored): `checkpoints/<run_name>/last.pt` and `best.pt` (best mean val Dice),
+plus `outputs/runs/<run_name>/log.csv` (loss, learning rate, val Dice per region, epoch time,
+peak GPU memory) and `config.yaml`.
 
 ## Planned pipeline
 
 1. **Preprocessing** (done in M1, see above): four channels, WT/TC/ET labels, RAS, 1 mm,
    brain crop, per-channel normalization, random 3D patches with flips and intensity shifts,
    fixed patient-level split.
-2. **Model:** a 3D U-Net (MONAI) trained with Dice + cross-entropy loss, mixed precision and
-   sliding-window inference, sized to fit an 8 GB GPU.
+2. **Model** (code done in M3, see above): SegResNet trained with Dice + BCE loss, mixed
+   precision and sliding-window validation, sized to fit an 8 GB GPU.
 3. **Evaluation:** Dice per tumor region (ET, TC, WT), plus 95th-percentile Hausdorff
    distance, reported per case and as mean ± std on a held-out test split, with
    qualitative overlays of good and failure cases.
@@ -114,34 +165,41 @@ cd BrainTumor-Segmentation
 uv sync --extra cu134   # NVIDIA GPU (CUDA 13.4 wheels)
 uv sync --extra cpu     # CPU only
 
-uv run pre-commit install
+uv run --extra cu134 pre-commit install   # or --extra cpu
 cp .env.example .env    # then set BRATS_DATA_DIR
 ```
+
+`uv run` re-syncs the environment, so always pass the same `--extra` you installed with.
+Otherwise uv replaces the CUDA build of torch with the CPU one.
 
 Check that the GPU is visible:
 
 ```bash
-uv run python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+uv run --extra cu134 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
 ```
 
 ## Development
 
 ```bash
-uv run ruff check .          # lint
-uv run ruff format .         # format
-uv run python -m pytest      # tests
-uv run pre-commit run --all-files
+uv run --extra cu134 ruff check .          # lint
+uv run --extra cu134 ruff format .         # format
+uv run --extra cu134 python -m pytest      # tests (synthetic data only, CPU or GPU)
+uv run --extra cu134 pre-commit run --all-files
 ```
 
 ## Project layout
 
 ```
-src/brats_seg/   package code (data pipeline now; model and evaluation in later milestones)
+src/brats_seg/   package code (data pipeline, EDA, training; evaluation in M4)
+configs/         training configs (YAML)
 splits/          fixed train/val/test splits (case IDs only, no images)
 tests/           pytest suite (synthetic volumes only, no patient data)
 docs/PLAN.md     milestones and manual setup steps
+docs/DATA.md     data card (source, license, labels, statistics)
+docs/figures/    data-card figures (aggregate statistics, no patient images)
 data/            local datasets, git-ignored (never committed)
 checkpoints/     model weights, git-ignored (never committed)
+outputs/         previews, EDA tables and training logs, git-ignored
 ```
 
 ## Data acknowledgement

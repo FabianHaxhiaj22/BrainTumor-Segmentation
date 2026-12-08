@@ -20,6 +20,9 @@ MUST_BE_IGNORED = [
     "data/raw/Task01_BrainTumour.tar",
     "data/raw/Task01_BrainTumour/imagesTr/BRATS_001.nii.gz",
     "data/cache/msd/abc.pt",
+    "checkpoints/segresnet_baseline/best.pt",
+    "outputs/runs/smoke/log.csv",
+    "outputs/eda/case_stats.csv",
     ".env",
     ".env.local",
     ".synapseConfig",
@@ -31,6 +34,9 @@ MUST_BE_TRACKED = [
     "src/brats_seg/__init__.py",
     "src/brats_seg/datasets.py",
     "splits/msd_task01.json",
+    "configs/segresnet_baseline.yaml",
+    "docs/DATA.md",
+    "docs/figures/region_volumes.png",
 ]
 
 
