@@ -8,13 +8,17 @@ Not for clinical use. See `README.md` for the overview and `docs/PLAN.md` for mi
 ```bash
 uv sync --extra cu134            # install with CUDA torch (local RTX 3070)
 uv sync --extra cpu              # install with CPU torch (CI uses this)
-uv run ruff check .              # lint
-uv run ruff format .             # format
-uv run python -m pytest          # tests (the pytest.exe launcher is blocked by Windows Application Control here)
-uv run pre-commit run --all-files
+uv run --extra cu134 ruff check .              # lint
+uv run --extra cu134 ruff format .             # format
+uv run --extra cu134 python -m pytest          # tests (pytest.exe is blocked by Windows Application Control here)
+uv run --extra cu134 pre-commit run --all-files
 ```
 
 The `cpu` and `cu134` extras conflict; always pass exactly one to `uv sync`.
+On this machine (RTX 3070), every uv command that syncs the environment must pass
+`--extra cu134`, e.g. `uv sync --extra cu134` and `uv run --extra cu134 python -m pytest`.
+Without it, uv re-syncs and replaces the CUDA torch with the CPU build. `uv add`/`uv remove`
+use `--extra` for something else, so run them with `--no-sync`, then `uv sync --extra cu134`.
 If uv is not on PATH, use `python -m uv`.
 
 ## Structure
