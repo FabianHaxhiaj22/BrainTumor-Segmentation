@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------
+# Data, checkpoints and credentials must never be committed.
+# tests/test_repo_hygiene.py checks that these rules keep working.
+# ---------------------------------------------------------------
+
+# Datasets (BraTS or any other imaging data)
+data/
+datasets/
+*.nii
+*.nii.gz
+*.dcm
+*.mha
+*.mhd
+*.nrrd
+*.zip
+*.tar
+*.tar.gz
+
+# Model checkpoints and training outputs
+checkpoints/
+outputs/
+runs/
+lightning_logs/
+mlruns/
+wandb/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+
+# Credentials
+.env
+.env.*
+!.env.example
+.synapseConfig
+.synapseCache/
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Gradio
+.gradio/
+flagged/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

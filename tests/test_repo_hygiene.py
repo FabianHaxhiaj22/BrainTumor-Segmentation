@@ -1,0 +1,46 @@
+"""Guardrail: data, checkpoints and credentials must stay ignored by git."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+MUST_BE_IGNORED = [
+    "data/raw/BraTS-GLI-00000-000/BraTS-GLI-00000-000-t1c.nii.gz",
+    "datasets/anything.txt",
+    "scan.nii",
+    "checkpoints/best.pt",
+    "model.pth",
+    "epoch=1.ckpt",
+    "outputs/run1/metrics.json",
+    ".env",
+    ".env.local",
+    ".synapseConfig",
+]
+
+MUST_BE_TRACKED = [".env.example", "README.md", "src/brats_seg/__init__.py"]
+
+
+def _is_ignored(path: str) -> bool:
+    result = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", path],
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+
+
+@pytest.mark.parametrize("path", MUST_BE_IGNORED)
+def test_sensitive_paths_are_ignored(path: str) -> None:
+    assert _is_ignored(path), f"{path} is not git-ignored"
+
+
+@pytest.mark.parametrize("path", MUST_BE_TRACKED)
+def test_project_files_are_not_ignored(path: str) -> None:
+    assert not _is_ignored(path), f"{path} is git-ignored but should be tracked"
