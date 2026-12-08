@@ -14,7 +14,7 @@ Each milestone ends with green CI and a short README update.
 - Guardrails against committing data, checkpoints and credentials: `.gitignore`, a pre-commit
   hook and `tests/test_repo_hygiene.py`.
 
-### M1: Data access and exploration (pipeline done on MSD Task01)
+### M1: Data access and exploration (done on MSD Task01)
 Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the code takes a
 `source` name (`msd` or `brats2023`), so BraTS swaps in without other changes.
 
@@ -30,8 +30,12 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Patient-level train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json`,
   case IDs only.
 - [x] PNG previews with the mask overlaid: `python -m brats_seg.preview`.
-- [ ] Exploratory analysis: label distribution per region, intensity ranges. Data card in
-  `docs/DATA.md` (source, version, license, case counts, label convention).
+- [x] Exploratory analysis (`python -m brats_seg.eda`): geometry, region volumes, intensity
+  ranges, sequence coverage. Data card in [`docs/DATA.md`](DATA.md) with two figures. Findings:
+  12 cases have no ET, 7 cases have a sequence covering < 90% of the brain, and intensity
+  scales vary about 4–5× between cases.
+- [ ] Disk cleanup (manual): delete `data/raw/Task01_BrainTumour.tar` (7.6 GB). Only the
+  extracted `data/raw/Task01_BrainTumour/` is needed.
 
 ### M2: Preprocessing pipeline (mostly done in M1)
 - [x] MONAI dictionary transforms (`brats_seg.transforms`): load 4 channels, map labels to
@@ -40,16 +44,32 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Training augmentation: random 3D patches (128³), flips, intensity scale/shift.
 - [x] Label mapping per source, unit-tested on synthetic arrays.
 - [x] Optional on-disk cache (`monai.data.PersistentDataset`) via `build_datasets(cache_dir=...)`.
-- [ ] Time a full epoch of data loading on the real data and tune workers/caching.
+- [x] Timed on the real data (RTX 3070, 8 workers): 0.63 s per training step at batch size 1,
+  1.2 s per validation case. A disk cache would need about 28 GB for all cases, so loading
+  stays uncached by default.
 
-### M3: Baseline 3D U-Net
-- MONAI 3D U-Net (try SegResNet as a second baseline), Dice + cross-entropy loss, AdamW,
-  cosine LR schedule, mixed precision.
-- Use a config file (YAML) for hyperparameters and log runs locally (TensorBoard), never to
-  a public service with data.
-- Save checkpoints to `checkpoints/` (git-ignored). Make it reproducible with seeds and the
-  logged config.
-- Fit on 8 GB VRAM: batch size 1–2 with 128³ patches, AMP, sliding-window validation.
+### M3: Baseline 3D U-Net (code done, full run pending)
+- [x] **SegResNet first** (4.7 M params), with MONAI `UNet` selectable as a comparison. Reasons
+  are in the README: designed for BraTS, GroupNorm works at batch size 1, small memory use.
+- [x] Dice + BCE loss per channel, AdamW, cosine LR schedule, mixed precision, gradient
+  clipping. MONAI's `DiceCELoss` turned out to apply softmax cross-entropy to multi-channel
+  input even with `sigmoid=True`, which is wrong for overlapping regions, so the loss is
+  built from `DiceLoss` + `BCEWithLogitsLoss` (covered by a test).
+- [x] YAML config (`configs/segresnet_baseline.yaml`) with `--set` overrides. Logs go to a
+  local CSV (`outputs/runs/<run>/log.csv`), never to a public service.
+- [x] Checkpoints `last.pt` / `best.pt` in `checkpoints/<run>/` (git-ignored), `--resume`,
+  seed 42 and the config saved with each run.
+- [x] Fits 8 GB: batch size 1, 128³ patches, AMP, peak 3.6 GB. Sliding-window validation
+  reports Dice for WT/TC/ET.
+- [x] Smoke test: 2 epochs on 16 train / 4 val cases ran end to end in about 1.5 min.
+- [ ] **Full run (manual, ~13 h):**
+  `uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml`.
+  Estimate: 338 steps × 0.63 s ≈ 3.6 min per epoch, plus validation every 5 epochs
+  (73 × 1.2 s ≈ 1.5 min), so about 3.9 min × 200 epochs ≈ 13 h. Use `--resume` if it is
+  interrupted.
+- [ ] Optionally compare against `UNet`, or try batch size 2. Batch size 1 peaks at 3.6 GB,
+  so 2 may fit in 8 GB, but the desktop already uses about 1.9 GB. Check the log's
+  `peak_gpu_gb` on a short run first.
 
 ### M4: Evaluation
 - Dice per region (ET, TC, WT) and HD95 on the held-out test split, per case and as

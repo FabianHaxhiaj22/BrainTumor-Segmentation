@@ -21,6 +21,7 @@ dependencies = [
     { name = "monai" },
     { name = "nibabel" },
     { name = "numpy" },
+    { name = "pyyaml" },
     { name = "requests" },
     { name = "tqdm" },
 ]
@@ -47,6 +48,7 @@ requires-dist = [
     { name = "monai", specifier = ">=1.6.2" },
     { name = "nibabel", specifier = ">=5.5.0" },
     { name = "numpy", specifier = ">=2.5.5" },
+    { name = "pyyaml", specifier = ">=6.0" },
     { name = "requests", specifier = ">=2.32" },
     { name = "torch", marker = "extra == 'cpu'", specifier = ">=2.15.0", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "brats-seg", extra = "cpu" } },
     { name = "torch", marker = "extra == 'cu134'", specifier = ">=2.15.0", index = "https://download.pytorch.org/whl/cu134", conflict = { package = "brats-seg", extra = "cu134" } },
