@@ -16,12 +16,22 @@ MUST_BE_IGNORED = [
     "model.pth",
     "epoch=1.ckpt",
     "outputs/run1/metrics.json",
+    "outputs/previews/BRATS_001.png",
+    "data/raw/Task01_BrainTumour.tar",
+    "data/raw/Task01_BrainTumour/imagesTr/BRATS_001.nii.gz",
+    "data/cache/msd/abc.pt",
     ".env",
     ".env.local",
     ".synapseConfig",
 ]
 
-MUST_BE_TRACKED = [".env.example", "README.md", "src/brats_seg/__init__.py"]
+MUST_BE_TRACKED = [
+    ".env.example",
+    "README.md",
+    "src/brats_seg/__init__.py",
+    "src/brats_seg/datasets.py",
+    "splits/msd_task01.json",
+]
 
 
 def _is_ignored(path: str) -> bool:

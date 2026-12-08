@@ -14,23 +14,33 @@ Each milestone ends with green CI and a short README update.
 - Guardrails against committing data, checkpoints and credentials: `.gitignore`, a pre-commit
   hook and `tests/test_repo_hygiene.py`.
 
-### M1: Data access and exploration
-- Get the data (see [Manual steps](#manual-steps)) into `data/raw/` (git-ignored).
-- Write a dataset index script: list cases, check that all 4 sequences and the label file
-  exist, and check shapes, spacing and orientation.
-- Run exploratory analysis: label distribution per region, intensity ranges, a few slice
-  plots. Write a short data card in `docs/DATA.md` (source, version, license, case counts,
-  label convention).
-- Save a patient-level train/val/test split (fixed seed) as JSON in the repo. It contains
-  case IDs only, no images.
+### M1: Data access and exploration (pipeline done on MSD Task01)
+Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the code takes a
+`source` name (`msd` or `brats2023`), so BraTS swaps in without other changes.
 
-### M2: Preprocessing pipeline
-- MONAI dictionary transforms: load 4 channels, map labels to ET/TC/WT channels, RAS
-  orientation, channel-wise intensity normalization over non-zero voxels, foreground crop.
-- Training augmentation: random 3D patches (start at 128³), flips, intensity scale/shift.
-- Map labels per source: BraTS 2023+ (1 NETC, 2 SNFH, 3 ET) and MSD Task01 (1 edema,
-  2 non-enhancing, 3 enhancing). Unit-test this on synthetic arrays.
-- Cache preprocessed volumes (`monai.data.PersistentDataset`) under `data/cache/`.
+- [x] Download MSD Task01 into `data/raw/` (git-ignored): `python -m brats_seg.download`.
+- [x] **License checked (2026-12-08): CC BY-SA 4.0**, per the `licence` field of the
+  downloaded `dataset.json`. Attribution and ShareAlike apply (see README, "Data
+  acknowledgement"). The medicaldecathlon.com site could not be read that day (TLS
+  certificate error), so the license was confirmed from the dataset file only.
+- [x] Datalists per source (`brats_seg.sources`): the BraTS 2023+ loader checks that all 4
+  sequences exist and orders channels like MSD (FLAIR, T1, T1c, T2).
+- [x] Label mapping to WT/TC/ET for MSD, BraTS 2023+ and BraTS 2017-21 (`brats_seg.labels`),
+  unit-tested on synthetic arrays.
+- [x] Patient-level train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json`,
+  case IDs only.
+- [x] PNG previews with the mask overlaid: `python -m brats_seg.preview`.
+- [ ] Exploratory analysis: label distribution per region, intensity ranges. Data card in
+  `docs/DATA.md` (source, version, license, case counts, label convention).
+
+### M2: Preprocessing pipeline (mostly done in M1)
+- [x] MONAI dictionary transforms (`brats_seg.transforms`): load 4 channels, map labels to
+  WT/TC/ET channels, RAS orientation, 1 mm resampling, foreground crop, channel-wise
+  normalization over non-zero voxels.
+- [x] Training augmentation: random 3D patches (128³), flips, intensity scale/shift.
+- [x] Label mapping per source, unit-tested on synthetic arrays.
+- [x] Optional on-disk cache (`monai.data.PersistentDataset`) via `build_datasets(cache_dir=...)`.
+- [ ] Time a full epoch of data loading on the real data and tune workers/caching.
 
 ### M3: Baseline 3D U-Net
 - MONAI 3D U-Net (try SegResNet as a second baseline), Dice + cross-entropy loss, AdamW,
@@ -115,10 +125,12 @@ I read the official BraTS pages on Synapse on 2026-12-08:
    `uv run --with synapseclient synapse get -r <synID> --downloadLocation data/raw/`.
 6. If something fails, ask on the discussion board. Organizers answer there.
 
-**C. Start now without waiting: MSD Task01_BrainTumour**
-- 484 labeled training cases derived from BraTS 2016/2017, CC BY-SA 4.0, no registration.
-  MONAI can download it (`monai.apps.DecathlonDataset(task="Task01_BrainTumour",
-  download=True)`, about 7 GB). Use it to build M2–M3 while BraTS access is pending.
+**C. Start now without waiting: MSD Task01_BrainTumour (in use)**
+- 484 labeled training cases derived from BraTS 2016/2017, CC BY-SA 4.0 (confirmed in its
+  `dataset.json`), no registration needed. Download with
+  `uv run --extra cu134 python -m brats_seg.download` (7.6 GB archive from MONAI's mirror,
+  MD5-checked, about 15 GB on disk with the archive; delete the `.tar` afterwards to save
+  space). Use it to build M2–M3 while BraTS access is pending.
 - It is older and smaller, so final results should come from BraTS GLI if you get access.
 
 **All routes:**

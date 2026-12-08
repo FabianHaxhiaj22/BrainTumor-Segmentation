@@ -17,7 +17,8 @@ Train and evaluate a 3D deep learning model that segments brain tumor sub-region
 multi-modal MRI, report per-region accuracy honestly, and present the result in a small
 interactive web demo.
 
-**Status:** repository setup. No model code yet; see [docs/PLAN.md](docs/PLAN.md) for milestones.
+**Status:** M1, data pipeline on the MSD Task01_BrainTumour set (download, preprocessing,
+label mapping, fixed split, previews). No model yet; see [docs/PLAN.md](docs/PLAN.md) for milestones.
 
 ## Dataset
 
@@ -36,20 +37,59 @@ Evaluation uses the three standard overlapping regions:
 - **TC**, tumor core: labels 1 + 3
 - **WT**, whole tumor: labels 1 + 2 + 3
 
-**Fallback for development:** the Medical Segmentation Decathlon *Task01_BrainTumour*
-set (derived from BraTS 2016/2017, CC BY-SA 4.0, no registration). It uses a different
-label numbering, which the preprocessing step maps to the same ET/TC/WT regions.
+**Used for development now: Medical Segmentation Decathlon *Task01_BrainTumour*.** 484 labeled
+cases derived from BraTS 2016/2017, one 4-channel NIfTI per case (FLAIR, T1, T1c, T2). MONAI
+hosts a mirror, so it downloads with one command. Its labels are numbered differently
+(1 edema, 2 non-enhancing tumor, 3 enhancing tumor); `brats_seg.labels` maps every source to
+the same WT/TC/ET regions, so BraTS can be swapped in later without touching the rest of the
+pipeline.
+
+**MSD license: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)**, as stated in
+the `licence` field of the dataset's own `dataset.json` (checked after download on 2026-12-08).
+This means:
+
+- You may use, share and adapt the data, including commercially.
+- **Attribution** is required: cite the Decathlon papers (Antonelli et al., *Nature
+  Communications* 2022; Simpson et al., arXiv:1902.09063) and, because Task01 comes from
+  BraTS, the BraTS papers (Menze et al., *IEEE TMI* 2015; Bakas et al., *Scientific Data* 2017).
+- **ShareAlike:** anything that redistributes the data or adapted versions of it (for example
+  preprocessed volumes, or slice images in this README or the demo) must carry the same
+  license and credit.
 
 **No imaging data, labels or model checkpoints are stored in this repository.** Get the data
 from the official source under its own terms (see [docs/PLAN.md](docs/PLAN.md#manual-steps)).
 `.gitignore`, a pre-commit hook and a test all guard against committing it by accident.
 
+## Data pipeline (M1)
+
+```bash
+# 1. Download MSD Task01 (~7.6 GB archive, MD5-checked) into data/raw/ (git-ignored)
+uv run --extra cu134 python -m brats_seg.download
+
+# 2. (Re)create the fixed patient-level split (already committed: splits/msd_task01.json)
+uv run --extra cu134 python -m brats_seg.split --source msd --seed 42
+
+# 3. Save PNG previews with the WT/TC/ET mask overlaid to outputs/previews/
+uv run --extra cu134 python -m brats_seg.preview --n 4
+```
+
+| Module | What it does |
+|---|---|
+| `brats_seg.sources` | Finds the cases of a source (`msd` or `brats2023`) and returns a datalist with the image channels in one canonical order (FLAIR, T1, T1c, T2). |
+| `brats_seg.labels` | Label conventions per source (MSD, BraTS 2023+, BraTS 2017-21) and the mapping to binary WT/TC/ET channels. Unknown label values raise an error. |
+| `brats_seg.transforms` | MONAI pipelines: load, map labels, RAS orientation, resample to 1 mm, crop to the brain, z-score each channel over brain voxels. Training adds a random 128³ patch, flips on all axes and intensity scale/shift. |
+| `brats_seg.split` | Seeded train/val/test split (70/15/15) at patient level, saved as JSON with case IDs only. |
+| `brats_seg.datasets` | Builds train/val/test MONAI datasets from a source and a split file, optionally caching preprocessing on disk. |
+| `brats_seg.preview` | Writes PNG previews (axial, coronal, sagittal) of preprocessed cases with the regions overlaid. |
+
+To switch to BraTS later, put the case folders under `data/raw/`, write a split with
+`--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
+
 ## Planned pipeline
 
-1. **Preprocessing** (MONAI transforms): load the four sequences as channels, map labels to
-   ET/TC/WT, reorient to RAS, normalize intensity per channel over brain voxels, crop to the
-   brain. Augment with random 3D patches, flips and intensity shifts. Split train/val/test at
-   patient level with a fixed seed.
+1. **Preprocessing** (done in M1, see above): four channels, WT/TC/ET labels, RAS, 1 mm,
+   brain crop, per-channel normalization, random 3D patches with flips and intensity shifts,
+   fixed patient-level split.
 2. **Model:** a 3D U-Net (MONAI) trained with Dice + cross-entropy loss, mixed precision and
    sliding-window inference, sized to fit an 8 GB GPU.
 3. **Evaluation:** Dice per tumor region (ET, TC, WT), plus 95th-percentile Hausdorff
@@ -96,8 +136,9 @@ uv run pre-commit run --all-files
 ## Project layout
 
 ```
-src/brats_seg/   package code (preprocessing, model, evaluation; added in later milestones)
-tests/           pytest suite (runs without any patient data)
+src/brats_seg/   package code (data pipeline now; model and evaluation in later milestones)
+splits/          fixed train/val/test splits (case IDs only, no images)
+tests/           pytest suite (synthetic volumes only, no patient data)
 docs/PLAN.md     milestones and manual setup steps
 data/            local datasets, git-ignored (never committed)
 checkpoints/     model weights, git-ignored (never committed)
@@ -105,8 +146,15 @@ checkpoints/     model weights, git-ignored (never committed)
 
 ## Data acknowledgement
 
+MSD Task01_BrainTumour is used under CC BY-SA 4.0. Cite: M. Antonelli et al., "The Medical
+Segmentation Decathlon", *Nature Communications* 13, 4128 (2022); A. L. Simpson et al., "A large
+annotated medical image dataset for the development and evaluation of segmentation algorithms",
+arXiv:1902.09063 (2019); and the BraTS papers it derives from: B. H. Menze et al., *IEEE TMI*
+34(10), 2015; S. Bakas et al., *Scientific Data* 4, 170117 (2017).
+
 If you use BraTS data, cite the BraTS papers listed by the challenge organizers and follow
-the dataset's terms of use. This repository contains no BraTS data.
+the dataset's terms of use. This repository contains no imaging data, only case IDs in
+`splits/`.
 
 ## License
 
