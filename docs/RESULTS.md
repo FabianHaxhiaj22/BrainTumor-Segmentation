@@ -1,4 +1,4 @@
-# Results: SegResNet baseline on MSD Task01 (M4)
+# Results: SegResNet baseline on MSD Task01
 
 Held-out test results for the baseline in [`configs/segresnet_baseline.yaml`](../configs/segresnet_baseline.yaml).
 All numbers come from `python -m brats_seg.evaluate` on 2026-12-09 and can be regenerated

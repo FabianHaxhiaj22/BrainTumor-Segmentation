@@ -1,4 +1,4 @@
-# Demo (M5): Gradio app for Hugging Face Spaces
+# Demo: Gradio app
 
 A small web app that runs the SegResNet baseline on one case and shows the result.
 **Not for clinical use. Not medical advice.** The disclaimer is shown at the top of the page.

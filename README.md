@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!WARNING]
 > **Not for clinical use. Not medical advice.**
@@ -11,6 +11,28 @@
 > treat or make any decision about a patient. If you have a health concern, talk to a
 > qualified clinician.
 
+A 3D deep learning model that outlines brain tumors on MRI. Given four co-registered MRI
+sequences (FLAIR, T1, T1c, T2), a SegResNet built with PyTorch and MONAI segments the three
+nested tumor regions used in the BraTS challenge: whole tumor, tumor core and enhancing tumor.
+I trained it from scratch on 338 cases of the Medical Segmentation Decathlon brain tumor set
+(derived from BraTS 2016/2017) on one 8 GB consumer GPU in about 10 hours, and evaluated it
+once on 73 held-out cases. The repository covers the whole workflow: a data pipeline with a
+[data card](docs/DATA.md), configurable and resumable training, held-out evaluation with a
+failure analysis, a [model card](docs/MODEL_CARD.md), a Gradio demo that runs on a CPU, tests
+on synthetic data only, and CI.
+
+**Test results** (73 held-out cases, never used for training or model selection):
+
+| Region | Dice mean ± std | Dice median | HD95 median (mm) |
+|---|---|---|---|
+| WT, whole tumor | 0.905 ± 0.068 | 0.919 | 3.5 |
+| TC, tumor core | 0.838 ± 0.139 | 0.880 | 5.4 |
+| ET, enhancing tumor | 0.795 ± 0.224 | 0.881 | 2.2 |
+
+Dice measures overlap with the expert annotation (1 = perfect); HD95 is the 95th-percentile
+boundary distance. The main weakness is small enhancing regions: ET Dice is 0.54 on the 18 test
+cases with less than 5 mL of enhancing tumor. Details: **[docs/RESULTS.md](docs/RESULTS.md)**.
+
 ![The Gradio demo running locally: the four MRI sequences of test case BRATS_171 are uploaded and segmented on CPU, then the slice slider, the overlay toggle, the T1c sequence and the coronal plane are shown next to the WT, TC and ET volumes in mL](docs/figures/demo.gif)
 
 *The demo running locally on held-out test case BRATS_171 (MRI from the Medical Segmentation
@@ -18,16 +40,13 @@ Decathlon Task01 / BraTS, [CC BY-SA 4.0](https://creativecommons.org/licenses/by
 [Dataset](#dataset)). The wait is shortened in the GIF; the app reported 13.8 s on CPU.
 How to run it: [Run the demo locally](#run-the-demo-locally).*
 
-## Goal
-
-Train and evaluate a 3D deep learning model that segments brain tumor sub-regions on
-multi-modal MRI, report per-region accuracy honestly, and present the result in a small
-interactive web demo.
-
-**Status:** M1–M5 done on the MSD Task01_BrainTumour set: data pipeline and
-[data card](docs/DATA.md), SegResNet baseline trained for 200 epochs, evaluated on the
-held-out test split ([results](docs/RESULTS.md)), and a Gradio demo that runs on CPU
-([demo](docs/DEMO.md), local only for now). See [docs/PLAN.md](docs/PLAN.md) for milestones.
+| Document | What it covers |
+|---|---|
+| [Results](docs/RESULTS.md) | Full metrics, training curves, best / median / worst cases, failure analysis, limitations |
+| [Model card](docs/MODEL_CARD.md) | Model details, intended use, data, training, metrics, limitations |
+| [Data card](docs/DATA.md) | Dataset source, license, labels, split, statistics and quirks |
+| [Demo](docs/DEMO.md) | The Gradio app, CPU timing, input limits, license of weights and examples |
+| [Plan](docs/PLAN.md) | Milestones, decisions and the manual steps (data access, GPU) |
 
 ## Dataset
 
@@ -69,7 +88,7 @@ This means:
 from the official source under its own terms (see [docs/PLAN.md](docs/PLAN.md#manual-steps)).
 `.gitignore`, a pre-commit hook and a test all guard against committing it by accident.
 
-## Data pipeline (M1)
+## Data pipeline
 
 ```bash
 # 1. Download MSD Task01 (~7.6 GB archive, MD5-checked) into data/raw/ (git-ignored)
@@ -106,7 +125,7 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 To switch to BraTS later, put the case folders under `data/raw/`, write a split with
 `--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
 
-## Baseline training (M3)
+## Training
 
 **Model: [SegResNet](https://arxiv.org/abs/1810.11654)** (MONAI), a 3D encoder-decoder
 U-Net with residual blocks. I chose it over MONAI's plain `UNet` because:
@@ -149,16 +168,11 @@ Outputs (git-ignored): `checkpoints/<run_name>/last.pt` and `best.pt` (best mean
 plus `outputs/runs/<run_name>/log.csv` (loss, learning rate, val Dice per region, epoch time,
 peak GPU memory) and `config.yaml`.
 
-## Results (M4)
+## Evaluation
 
-SegResNet baseline (`best.pt`, epoch 105, picked on validation) on the **held-out test split,
-73 cases** never used for training or model selection:
-
-| Region | Dice mean ± std | Dice median | HD95 median (mm) |
-|---|---|---|---|
-| WT (whole tumor) | 0.905 ± 0.068 | 0.919 | 3.5 |
-| TC (tumor core) | 0.838 ± 0.139 | 0.880 | 5.4 |
-| ET (enhancing tumor) | 0.795 ± 0.224 | 0.881 | 2.2 |
+`brats_seg.evaluate` loads `best.pt` (epoch 105, picked on validation) and runs sliding-window
+inference on the **held-out test split, 73 cases**, then scores Dice and HD95 per region and
+case. The results table is at the [top](#brain-tumor-segmentation-on-mri).
 
 - Small regions are the main weakness: ET Dice averages 0.54 on the 18 test cases with less
   than 5 mL of enhancing tumor, and 0.89 when it is 15 mL or more.
@@ -174,7 +188,7 @@ and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
 uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
 ```
 
-## Demo (M5)
+## Demo
 
 A Gradio app ([`brats_seg.app`](src/brats_seg/app.py)): upload four NIfTI sequences (FLAIR,
 T1, T1c, T2) or pick one of two held-out test cases, then browse the slices with the WT / TC / ET
@@ -215,19 +229,21 @@ uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model
 Timing, input limits, the CC BY-SA 4.0 terms for the weights and example cases, and the steps to
 create a Space: **[docs/DEMO.md](docs/DEMO.md)**.
 
-## Planned pipeline
+## What I'd do next
 
-1. **Preprocessing** (done in M1, see above): four channels, WT/TC/ET labels, RAS, 1 mm,
-   brain crop, per-channel normalization, random 3D patches with flips and intensity shifts,
-   fixed patient-level split.
-2. **Model** (code done in M3, see above): SegResNet trained with Dice + BCE loss, mixed
-   precision and sliding-window validation, sized to fit an 8 GB GPU.
-3. **Evaluation** (done in M4, see above): Dice and HD95 per tumor region (WT, TC, ET), per
-   case and as mean ± std and median on the held-out test split, with best / median / worst
-   overlays and a failure analysis.
-4. **Demo** (done in M5, see above): a Gradio app that loads a NIfTI case, runs inference and
-   shows slice-by-slice overlays of the predicted regions, carrying the same disclaimer as this
-   README.
+- **Train and test on BraTS 2023+ adult glioma data** (about 1250 cases, newer scanners), and
+  report the lesion-wise metrics the challenge uses since 2023. The code already maps BraTS
+  labels; data access is the open step.
+- **Fix the small-region weakness:** post-processing (remove small islands, enforce
+  ET ⊂ TC ⊂ WT), per-region thresholds tuned on validation, test-time flips, and a
+  region-weighted or boundary-aware loss.
+- **Measure variance:** 5-fold cross-validation or several seeds, so differences between models
+  can be told from noise; then compare against a strong reference such as nnU-Net on the same
+  split.
+- **Shorter schedule:** validation Dice stopped improving at about epoch 100, so 100–120 epochs
+  would likely give the same model in half the time.
+- **Make the demo usable without training:** publish the weights (CC BY-SA 4.0) and host the
+  demo, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
 
 ## Tech stack
 
@@ -270,18 +286,19 @@ uv run --extra cu134 pre-commit run --all-files
 ## Project layout
 
 ```
-src/brats_seg/   package code (data pipeline, EDA, training, evaluation, demo)
-configs/         training configs (YAML)
-splits/          fixed train/val/test splits (case IDs only, no images)
-tests/           pytest suite (synthetic volumes only, no patient data)
-docs/PLAN.md     milestones and manual setup steps
-docs/DATA.md     data card (source, license, labels, statistics)
-docs/RESULTS.md  test results, figures, failure analysis and limitations
-docs/DEMO.md     demo: CPU timing, license for weights/examples, Space setup steps
-docs/figures/    data-card and results figures (three single test slices, CC BY-SA 4.0)
-data/            local datasets, git-ignored (never committed)
-checkpoints/     model weights, git-ignored (never committed)
-outputs/         previews, EDA tables, training logs and per-case metrics, git-ignored
+src/brats_seg/      package code (data pipeline, EDA, training, evaluation, demo)
+configs/            training configs (YAML)
+splits/             fixed train/val/test splits (case IDs only, no images)
+tests/              pytest suite (synthetic volumes only, no patient data)
+docs/PLAN.md        milestones and manual setup steps
+docs/DATA.md        data card (source, license, labels, statistics)
+docs/RESULTS.md     test results, figures, failure analysis and limitations
+docs/MODEL_CARD.md  model card: intended use, data, training, metrics, limitations
+docs/DEMO.md        demo: CPU timing, license for weights/examples, Space setup steps
+docs/figures/       data-card and results figures, demo GIF (test-case slices, CC BY-SA 4.0)
+data/               local datasets, git-ignored (never committed)
+checkpoints/        model weights, git-ignored (never committed)
+outputs/            previews, EDA tables, training logs and per-case metrics, git-ignored
 ```
 
 ## Data acknowledgement

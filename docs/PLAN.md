@@ -102,9 +102,12 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Local only for now: README shows a GIF of the app on BRATS_171 and the steps to run it
   locally.
 
-### M6: Polish
-- Model card (intended use, limitations, data, metrics), architecture figure, results
-  section, "what I'd do next".
+### M6: Polish (done, except the architecture figure)
+- [x] [Model card](MODEL_CARD.md): model details, intended use, data, training, test metrics,
+  limitations, not for clinical use.
+- [x] README top: summary, test results table, demo GIF, badges; "What I'd do next" section.
+- [x] GitHub repo description, topics and website set.
+- [ ] Architecture figure (SegResNet encoder-decoder with the input and output channels).
 
 ## Manual steps
 

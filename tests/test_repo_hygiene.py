@@ -48,6 +48,7 @@ MUST_BE_TRACKED = [
     "docs/figures/training_curves.png",
     "docs/figures/test_case_worst.png",
     "docs/figures/demo.gif",
+    "docs/MODEL_CARD.md",
 ]
 
 
@@ -71,3 +72,11 @@ def test_sensitive_paths_are_ignored(path: str) -> None:
 @pytest.mark.parametrize("path", MUST_BE_TRACKED)
 def test_project_files_are_not_ignored(path: str) -> None:
     assert not _is_ignored(path), f"{path} is git-ignored but should be tracked"
+
+
+@pytest.mark.parametrize(
+    "path", ["README.md", "docs/MODEL_CARD.md", "docs/RESULTS.md", "docs/DEMO.md"]
+)
+def test_docs_keep_the_disclaimer(path: str) -> None:
+    text = (REPO_ROOT / path).read_text(encoding="utf-8")
+    assert "Not for clinical use" in text and "Not medical advice" in text, path
