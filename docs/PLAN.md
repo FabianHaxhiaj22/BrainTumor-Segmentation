@@ -3,7 +3,7 @@
 Brain tumor segmentation on multi-modal MRI (BraTS), built as a portfolio project.
 **Not for clinical use. Not medical advice.**
 
-Last reviewed: 2026-12-08.
+Last reviewed: 2026-12-09.
 
 ## Milestones
 
@@ -48,7 +48,7 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   1.2 s per validation case. A disk cache would need about 28 GB for all cases, so loading
   stays uncached by default.
 
-### M3: Baseline 3D U-Net (code done, full run pending)
+### M3: Baseline 3D U-Net (done)
 - [x] **SegResNet first** (4.7 M params), with MONAI `UNet` selectable as a comparison. Reasons
   are in the README: designed for BraTS, GroupNorm works at batch size 1, small memory use.
 - [x] Dice + BCE loss per channel, AdamW, cosine LR schedule, mixed precision, gradient
@@ -62,20 +62,27 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Fits 8 GB: batch size 1, 128³ patches, AMP, peak 3.6 GB. Sliding-window validation
   reports Dice for WT/TC/ET.
 - [x] Smoke test: 2 epochs on 16 train / 4 val cases ran end to end in about 1.5 min.
-- [ ] **Full run (manual, ~13 h):**
-  `uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml`.
-  Estimate: 338 steps × 0.63 s ≈ 3.6 min per epoch, plus validation every 5 epochs
-  (73 × 1.2 s ≈ 1.5 min), so about 3.9 min × 200 epochs ≈ 13 h. Use `--resume` if it is
-  interrupted.
+- [x] **Full run:** 200 epochs in 10.3 h on the RTX 3070 (estimate was ~13 h), peak 3.6 GB.
+  Best mean validation Dice 0.828 at epoch 105; validation Dice is flat after about epoch 100,
+  so 100–120 epochs would likely be enough next time.
 - [ ] Optionally compare against `UNet`, or try batch size 2. Batch size 1 peaks at 3.6 GB,
   so 2 may fit in 8 GB, but the desktop already uses about 1.9 GB. Check the log's
   `peak_gpu_gb` on a short run first.
 
-### M4: Evaluation
-- Dice per region (ET, TC, WT) and HD95 on the held-out test split, per case and as
-  mean ± std.
-- Results table and qualitative overlays (best, median and worst cases) in the README.
-- Error analysis: small lesions, missing enhancement, scanner and site effects.
+### M4: Evaluation (done)
+- [x] `python -m brats_seg.evaluate`: sliding-window inference with `best.pt` on the 73 test
+  cases only; Dice and HD95 per region (WT, TC, ET) per case, plus mean ± std and median.
+  Empty regions follow the BraTS convention (Dice 1 / HD95 0 if both empty, Dice 0 /
+  HD95 373.13 mm if only one is). Unit-tested on synthetic masks.
+- [x] Test Dice WT 0.905, TC 0.838, ET 0.795 (medians 0.919 / 0.880 / 0.881). Full table,
+  training curves and best / median / worst overlays in [`docs/RESULTS.md`](RESULTS.md);
+  short summary in the README.
+- [x] Error analysis: small ET / TC is the main failure mode (ET Dice 0.54 below 5 mL);
+  missing enhancement handled correctly on the one test case without ET; the one partial-FLAIR
+  test case is not an outlier. Scanner and site effects can't be analyzed: MSD has no site
+  metadata.
+- [ ] Optional follow-ups: small-component removal, test-time flips, a second seed to
+  measure run-to-run variance.
 
 ### M5: Web demo (Gradio)
 - **Recommendation: Gradio over Streamlit.** It hosts for free on Hugging Face Spaces (a

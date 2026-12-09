@@ -104,6 +104,24 @@ def _limit(dataset, n: int | None):
 
 
 @torch.no_grad()
+def sliding_window_logits(
+    model: torch.nn.Module, image: torch.Tensor, cfg: Config, device: torch.device
+) -> torch.Tensor:
+    """Whole-volume logits (B, 3, *spatial) from patch-sized windows with Gaussian blending."""
+    use_amp = cfg.train.amp and device.type == "cuda"
+    with torch.autocast(device.type, dtype=torch.float16, enabled=use_amp):
+        logits = sliding_window_inference(
+            image.to(device),
+            roi_size=tuple(cfg.data.patch_size),
+            sw_batch_size=cfg.val.sw_batch_size,
+            predictor=model,
+            overlap=cfg.val.overlap,
+            mode="gaussian",
+        )
+    return logits.float()  # type: ignore[union-attr]
+
+
+@torch.no_grad()
 def validate(
     model: torch.nn.Module, loader: DataLoader, cfg: Config, device: torch.device
 ) -> list[float]:
@@ -114,20 +132,10 @@ def validate(
     """
     model.eval()
     metric = DiceMetric(include_background=True, reduction="mean_batch", ignore_empty=False)
-    use_amp = cfg.train.amp and device.type == "cuda"
     for batch in loader:
-        image = batch["image"].to(device)
         label = batch["label"].to(device)
-        with torch.autocast(device.type, dtype=torch.float16, enabled=use_amp):
-            logits = sliding_window_inference(
-                image,
-                roi_size=tuple(cfg.data.patch_size),
-                sw_batch_size=cfg.val.sw_batch_size,
-                predictor=model,
-                overlap=cfg.val.overlap,
-                mode="gaussian",
-            )
-        pred = (torch.sigmoid(logits.float()) > cfg.val.threshold).float()
+        logits = sliding_window_logits(model, batch["image"], cfg, device)
+        pred = (torch.sigmoid(logits) > cfg.val.threshold).float()
         metric(y_pred=pred, y=label)
     scores = metric.aggregate()
     return [float(s) for s in scores]  # type: ignore[union-attr]

@@ -7,8 +7,6 @@ import pytest
 import torch
 
 from brats_seg.config import load_config
-from brats_seg.sources import msd_datalist
-from brats_seg.split import make_split, save_split
 from brats_seg.train import LOG_FIELDS, build_loss, build_model, main, train
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "segresnet_baseline.yaml"
@@ -41,27 +39,6 @@ def test_loss_prefers_correct_prediction() -> None:
     good = loss_fn(target * 20 - 10, target)
     bad = loss_fn(10 - target * 20, target)
     assert good < 0.1 < bad
-
-
-@pytest.fixture
-def tiny_cfg(msd_root: Path, tmp_path: Path):
-    ids = [i["id"] for i in msd_datalist(msd_root)]
-    split = tmp_path / "split.json"
-    save_split(make_split(ids, val_fraction=0.34, test_fraction=0.34, seed=0), split)
-    overrides = [
-        f"data.root={msd_root.as_posix()}",
-        f"data.split={split.as_posix()}",
-        "data.patch_size=[16, 16, 16]",
-        "data.num_workers=0",
-        "model.init_filters=8",
-        "train.epochs=2",
-        "train.val_every=1",
-        "val.sw_batch_size=1",
-        f"output.checkpoint_dir={(tmp_path / 'ckpt').as_posix()}",
-        f"output.log_dir={(tmp_path / 'runs').as_posix()}",
-        "run_name=tiny",
-    ]
-    return overrides
 
 
 def _read_log(path: Path) -> list[dict]:

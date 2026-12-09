@@ -23,6 +23,8 @@ MUST_BE_IGNORED = [
     "checkpoints/segresnet_baseline/best.pt",
     "outputs/runs/smoke/log.csv",
     "outputs/eda/case_stats.csv",
+    "outputs/eval/segresnet_baseline/per_case.csv",
+    "checkpoints/segresnet_baseline/last.pt",
     ".env",
     ".env.local",
     ".synapseConfig",
@@ -37,6 +39,9 @@ MUST_BE_TRACKED = [
     "configs/segresnet_baseline.yaml",
     "docs/DATA.md",
     "docs/figures/region_volumes.png",
+    "docs/RESULTS.md",
+    "docs/figures/training_curves.png",
+    "docs/figures/test_case_worst.png",
 ]
 
 
