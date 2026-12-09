@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.evaluate \\
+    uv run --no-sync python -m brats_seg.evaluate \\
         --checkpoint checkpoints/segresnet_baseline/best.pt
 
 The test split is never used for training or for picking the checkpoint (``best.pt`` is

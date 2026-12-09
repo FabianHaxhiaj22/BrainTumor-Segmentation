@@ -102,12 +102,17 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Local only for now: README shows a GIF of the app on BRATS_171 and the steps to run it
   locally.
 
-### M6: Polish (done, except the architecture figure)
+### M6: Polish (done)
 - [x] [Model card](MODEL_CARD.md): model details, intended use, data, training, test metrics,
   limitations, not for clinical use.
 - [x] README top: summary, test results table, demo GIF, badges; "What I'd do next" section.
 - [x] GitHub repo description, topics and website set.
-- [ ] Architecture figure (SegResNet encoder-decoder with the input and output channels).
+- [x] Architecture figure (`python -m brats_seg.architecture`, drawn from the config and model).
+- [x] Weights and two example cases in a **private** Hugging Face model repo
+  (`FabianAimodel/brain-tumor-segresnet`); `python -m brats_seg.hub download` runs the demo
+  without training.
+- [x] Security check: history scanned for secrets, `.cache/` ignored, Dependabot alerts on.
+- [ ] **Manual:** make the model repo public when ready (Hugging Face → repo → Settings).
 
 ## Manual steps
 
@@ -164,7 +169,7 @@ I read the official BraTS pages on Synapse on 2026-12-08:
 **C. Start now without waiting: MSD Task01_BrainTumour (in use)**
 - 484 labeled training cases derived from BraTS 2016/2017, CC BY-SA 4.0 (confirmed in its
   `dataset.json`), no registration needed. Download with
-  `uv run --extra cu134 python -m brats_seg.download` (7.6 GB archive from MONAI's mirror,
+  `uv run --no-sync python -m brats_seg.download` (7.6 GB archive from MONAI's mirror,
   MD5-checked, about 15 GB on disk with the archive; delete the `.tar` afterwards to save
   space). Use it to build M2–M3 while BraTS access is pending.
 - It is older and smaller, so final results should come from BraTS GLI if you get access.
@@ -184,8 +189,8 @@ On a fresh machine:
 1. Install a recent NVIDIA driver (it must support CUDA 13.4; check with `nvidia-smi`).
    You don't need a separate CUDA toolkit, because the PyTorch wheels bring their own
    runtime.
-2. Run `uv sync --extra cu134`.
-3. Verify with `uv run python -c "import torch; print(torch.cuda.is_available())"`.
+2. Run `uv sync --extra cu134` (the NVIDIA GPU / CUDA build of PyTorch).
+3. Verify with `uv run --no-sync python -c "import torch; print(torch.cuda.is_available())"`.
 
 What to expect on 8 GB VRAM: a 3D U-Net fits with 128³ patches, batch size 1–2 and mixed
 precision. A full BraTS training run will probably take many hours to a few days. Plan to

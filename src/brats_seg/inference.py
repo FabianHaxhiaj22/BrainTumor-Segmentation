@@ -5,7 +5,7 @@ same sliding-window inference as the test evaluation, so the demo reproduces tho
 
 Export the weights from a training checkpoint first (drops the optimizer state, ~19 MB)::
 
-    uv run --extra cu134 python -m brats_seg.inference export \\
+    uv run --no-sync python -m brats_seg.inference export \\
         --checkpoint checkpoints/segresnet_baseline/best.pt --out outputs/space/model/model.pt
 """
 

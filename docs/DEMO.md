@@ -30,16 +30,27 @@ requires a paid plan (PRO) to host a Gradio Space on its basic CPU hardware (det
 
 ## Run it locally
 
+Without training, from the Hugging Face model repo
+[`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet)
+(private for now, so the download needs a Hugging Face login with access to it):
+
+```bash
+uv run --no-sync python -m brats_seg.hub download    # weights + 2 example cases -> outputs/hub/
+uv run --no-sync python -m brats_seg.app --weights outputs/hub/model.pt --examples outputs/hub/examples
+```
+
+From your own checkpoint:
+
 ```bash
 # 1. Build the Space folder (needs best.pt and the MSD data; writes outputs/space/, git-ignored)
-uv run --extra cu134 python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
 
 # 2. Start the app on http://127.0.0.1:7860 (the model runs on the CPU, as on a Space)
-uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \
+uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt \
     --examples outputs/space/examples
 ```
 
-The full setup from a fresh clone (install, data, training) is in the README:
+The full setup from a fresh clone is in the README:
 [Run the demo locally](../README.md#run-the-demo-locally). With all threads of my desktop CPU,
 the upload of BRATS_171 in the README GIF took 13.8 s (model 13.3 s).
 
@@ -159,21 +170,21 @@ plain `hf` works). `<user>` is your Hugging Face username.
    it into the repo or `.env` files that get committed.
 3. **Log in on this machine:**
    ```bash
-   uv run --extra cu134 python -m huggingface_hub.cli.hf auth login
+   uv run --no-sync python -m huggingface_hub.cli.hf auth login
    # paste the token. If asked about a git credential, either answer works: the upload below
    # doesn't use git.
-   uv run --extra cu134 python -m huggingface_hub.cli.hf auth whoami
+   uv run --no-sync python -m huggingface_hub.cli.hf auth whoami
    ```
 4. **Build and review the folder:**
    ```bash
-   uv run --extra cu134 python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+   uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
    ```
    Read `outputs/space/README.md` (license, attribution, disclaimer) and check that
    `outputs/space/` holds only `app.py`, `requirements.txt`, `README.md`, `LICENSE-CODE`,
    `brats_seg/`, `model/model.pt` and `examples/` (45 MB in total).
 5. **Create the Space, private first:**
    ```bash
-   uv run --extra cu134 python -m huggingface_hub.cli.hf repos create <user>/brain-tumor-segmentation \
+   uv run --no-sync python -m huggingface_hub.cli.hf repos create <user>/brain-tumor-segmentation \
        --repo-type space --space-sdk gradio --private
    ```
    Or in the browser: <https://huggingface.co/new-space> → name `brain-tumor-segmentation`,
@@ -181,7 +192,7 @@ plain `hf` works). `<user>` is your Hugging Face username.
    **Private**.
 6. **Upload** (files over 10 MB, here the weights, are handled automatically):
    ```bash
-   uv run --extra cu134 python -m huggingface_hub.cli.hf upload <user>/brain-tumor-segmentation \
+   uv run --no-sync python -m huggingface_hub.cli.hf upload <user>/brain-tumor-segmentation \
        outputs/space . --repo-type space --commit-message "Add brain tumor segmentation demo"
    ```
 7. **Check the build.** Open `https://huggingface.co/spaces/<user>/brain-tumor-segmentation` →

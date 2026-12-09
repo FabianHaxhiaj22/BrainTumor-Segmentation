@@ -31,6 +31,12 @@ MUST_BE_IGNORED = [
     ".env",
     ".env.local",
     ".synapseConfig",
+    ".cache/huggingface/token",
+    ".huggingface/token",
+    "data/cache/BRATS_001.npy",
+    "features.npz",
+    "outputs/hub/model.pt",
+    "outputs/hub_upload/examples/BRATS_171/t1c.nii.gz",
 ]
 
 MUST_BE_TRACKED = [
@@ -49,6 +55,8 @@ MUST_BE_TRACKED = [
     "docs/figures/test_case_worst.png",
     "docs/figures/demo.gif",
     "docs/MODEL_CARD.md",
+    "docs/figures/architecture.png",
+    "src/brats_seg/hub.py",
 ]
 
 

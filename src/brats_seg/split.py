@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.split --source msd --root data/raw \\
+    uv run --no-sync python -m brats_seg.split --source msd --root data/raw \\
         --out splits/msd_task01.json
 """
 

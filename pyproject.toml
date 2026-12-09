@@ -26,6 +26,7 @@ cu134 = ["torch>=2.15.0"]
 [dependency-groups]
 demo = [
     "gradio>=6.33.0",
+    "huggingface-hub>=2.6.0",
 ]
 dev = [
     "pre-commit>=4.7.0",

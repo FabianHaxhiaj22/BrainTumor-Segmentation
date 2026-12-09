@@ -2,7 +2,7 @@
 
 Run locally (after ``python -m brats_seg.space`` has built ``outputs/space``)::
 
-    uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \\
+    uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt \\
         --examples outputs/space/examples
 
 On Hugging Face Spaces, ``app.py`` in the Space calls :func:`main` with the defaults

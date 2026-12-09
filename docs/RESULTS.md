@@ -162,7 +162,7 @@ The six cases with the lowest mean Dice all have a small core or small enhancing
 
 ```bash
 # needs the trained checkpoint (not in git) and the MSD data in data/raw/
-uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
 ```
 
 This writes `outputs/eval/segresnet_baseline/per_case.csv`, `summary.json` and `summary.md`
