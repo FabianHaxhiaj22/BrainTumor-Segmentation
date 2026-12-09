@@ -17,10 +17,10 @@ Train and evaluate a 3D deep learning model that segments brain tumor sub-region
 multi-modal MRI, report per-region accuracy honestly, and present the result in a small
 interactive web demo.
 
-**Status:** M1–M4 done on the MSD Task01_BrainTumour set: data pipeline and
-[data card](docs/DATA.md), SegResNet baseline trained for 200 epochs, and evaluated on the
-held-out test split ([results](docs/RESULTS.md)). Next: the Gradio demo (M5). See
-[docs/PLAN.md](docs/PLAN.md) for milestones.
+**Status:** M1–M5 done on the MSD Task01_BrainTumour set: data pipeline and
+[data card](docs/DATA.md), SegResNet baseline trained for 200 epochs, evaluated on the
+held-out test split ([results](docs/RESULTS.md)), and a Gradio demo that runs on CPU
+([demo](docs/DEMO.md), not published yet). See [docs/PLAN.md](docs/PLAN.md) for milestones.
 
 ## Dataset
 
@@ -93,6 +93,8 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.train` | SegResNet / UNet training with Dice + BCE, mixed precision and sliding-window validation. |
 | `brats_seg.evaluate` | Test-split inference from a checkpoint; per-case Dice and HD95 per region, summary tables. |
 | `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
+| `brats_seg.inference` | Weight export and single-case segmentation from four NIfTI files, with input checks. |
+| `brats_seg.app` / `brats_seg.space` | The Gradio demo and the script that builds its Hugging Face Space folder. |
 
 To switch to BraTS later, put the case folders under `data/raw/`, write a split with
 `--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
@@ -165,6 +167,23 @@ and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
 uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
 ```
 
+## Demo (M5)
+
+A Gradio app ([`brats_seg.app`](src/brats_seg/app.py)) for a free Hugging Face CPU Space:
+upload four NIfTI sequences (FLAIR, T1, T1c, T2) or pick one of two held-out test cases, then
+browse the slices with the WT / TC / ET overlay and read the region volumes in mL. It shows the
+"not for clinical use" disclaimer at the top. One case takes about 22 s on 2 CPU threads
+(more on the free Space); inputs are limited to BraTS-sized, skull-stripped volumes.
+
+```bash
+uv run --extra cu134 python -m brats_seg.space      # build outputs/space/ (git-ignored)
+uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \
+    --examples outputs/space/examples
+```
+
+Timing, input limits, the CC BY-SA 4.0 terms for the weights and example cases, and the steps to
+create the Space: **[docs/DEMO.md](docs/DEMO.md)**.
+
 ## Planned pipeline
 
 1. **Preprocessing** (done in M1, see above): four channels, WT/TC/ET labels, RAS, 1 mm,
@@ -175,8 +194,9 @@ uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segre
 3. **Evaluation** (done in M4, see above): Dice and HD95 per tumor region (WT, TC, ET), per
    case and as mean ± std and median on the held-out test split, with best / median / worst
    overlays and a failure analysis.
-4. **Demo:** a Gradio app that loads a NIfTI case, runs inference and shows slice-by-slice
-   overlays of the predicted regions, carrying the same disclaimer as this README.
+4. **Demo** (done in M5, see above): a Gradio app that loads a NIfTI case, runs inference and
+   shows slice-by-slice overlays of the predicted regions, carrying the same disclaimer as this
+   README.
 
 ## Tech stack
 
@@ -219,13 +239,14 @@ uv run --extra cu134 pre-commit run --all-files
 ## Project layout
 
 ```
-src/brats_seg/   package code (data pipeline, EDA, training, evaluation)
+src/brats_seg/   package code (data pipeline, EDA, training, evaluation, demo)
 configs/         training configs (YAML)
 splits/          fixed train/val/test splits (case IDs only, no images)
 tests/           pytest suite (synthetic volumes only, no patient data)
 docs/PLAN.md     milestones and manual setup steps
 docs/DATA.md     data card (source, license, labels, statistics)
 docs/RESULTS.md  test results, figures, failure analysis and limitations
+docs/DEMO.md     demo: CPU timing, license for weights/examples, Space setup steps
 docs/figures/    data-card and results figures (three single test slices, CC BY-SA 4.0)
 data/            local datasets, git-ignored (never committed)
 checkpoints/     model weights, git-ignored (never committed)

@@ -15,7 +15,8 @@ from matplotlib.patches import Patch
 
 from brats_seg.eda import GRID, REGION_COLORS, SERIES_COLOR, TEXT, TEXT_2, _style
 from brats_seg.labels import REGIONS
-from brats_seg.preview import OVERLAY_COLORS, OVERLAY_NAMES, _show, regions_to_overlay
+from brats_seg.overlay import OVERLAY_COLORS, OVERLAY_NAMES, regions_to_overlay
+from brats_seg.preview import _show
 from brats_seg.sources import CHANNELS
 
 REGION_TITLES = {"WT": "Whole tumor", "TC": "Tumor core", "ET": "Enhancing tumor"}

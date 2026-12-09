@@ -25,6 +25,9 @@ MUST_BE_IGNORED = [
     "outputs/eda/case_stats.csv",
     "outputs/eval/segresnet_baseline/per_case.csv",
     "checkpoints/segresnet_baseline/last.pt",
+    "outputs/space/model/model.pt",
+    "outputs/space/examples/BRATS_171/flair.nii.gz",
+    "outputs/space/README.md",
     ".env",
     ".env.local",
     ".synapseConfig",
@@ -40,6 +43,8 @@ MUST_BE_TRACKED = [
     "docs/DATA.md",
     "docs/figures/region_volumes.png",
     "docs/RESULTS.md",
+    "docs/DEMO.md",
+    "src/brats_seg/app.py",
     "docs/figures/training_curves.png",
     "docs/figures/test_case_worst.png",
 ]

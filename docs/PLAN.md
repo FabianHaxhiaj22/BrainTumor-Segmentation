@@ -84,17 +84,21 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [ ] Optional follow-ups: small-component removal, test-time flips, a second seed to
   measure run-to-run variance.
 
-### M5: Web demo (Gradio)
-- **Recommendation: Gradio over Streamlit.** It hosts for free on Hugging Face Spaces (a
-  clickable link for recruiters), has ready-made image and slider components for a slice
-  viewer, and needs little code. Streamlit is better suited to multi-page dashboards, which
-  this project does not need.
-- Upload or pick an example case, run inference, show axial/coronal/sagittal slices with
-  colored ET/TC/WT overlays and a slice slider.
-- Show the disclaimer in the app itself.
-- Before publishing: confirm that the dataset terms allow sharing the trained weights and
-  any example case. Use an openly licensed example (e.g. MSD, CC BY-SA 4.0) if BraTS cases
-  can't be redistributed.
+### M5: Web demo (Gradio) (done locally, not published)
+- [x] **Gradio over Streamlit:** free hosting on Hugging Face Spaces, ready-made image and
+  slider components, little code.
+- [x] `brats_seg.app`: upload four NIfTI sequences or pick a held-out test example, run
+  `best.pt`, slice viewer (slider, plane, sequence, overlay toggle) with WT/TC/ET colors and
+  volumes in mL. Disclaimer at the top of the page.
+- [x] CPU: about 22 s per case on 2 threads (8 sliding windows of 128³); the app reports the
+  time of each run. A whole-volume pass was 4× faster but lost Dice on val cases, so inputs are
+  limited (BraTS-sized, skull-stripped, same grid) instead of downscaled.
+- [x] License check (CC BY-SA 4.0): weights and example cases published under CC BY-SA 4.0
+  with attribution; code stays MIT. Details in [`docs/DEMO.md`](DEMO.md).
+- [x] `python -m brats_seg.space` builds the Space folder locally (git-ignored); tested in a clean
+  environment with only the Space's requirements.
+- [ ] **Manual:** create the HF account and token, create the Space and upload (steps in
+  [`docs/DEMO.md`](DEMO.md#manual-steps-create-and-publish-the-space)).
 
 ### M6: Polish
 - Model card (intended use, limitations, data, metrics), architecture figure, results
@@ -185,6 +189,7 @@ if you run out of memory. If local training is too slow, a cloud notebook GPU (K
 Colab) or a rented GPU is an option. Check the dataset terms before uploading BraTS data
 to a third-party service.
 
-### 3. Later (M5)
-- Create a Hugging Face account to host the Gradio demo on Spaces.
-- Decide whether the trained weights can be published under the dataset terms (see M5).
+### 3. Publish the demo (M5)
+- Create a Hugging Face account and token, then the Space: see
+  [`docs/DEMO.md`](DEMO.md#manual-steps-create-and-publish-the-space).
+- Weights and example cases go out under CC BY-SA 4.0 with attribution (reasoning in DEMO.md).
