@@ -114,6 +114,40 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Security check: history scanned for secrets, `.cache/` ignored, Dependabot alerts on.
 - [ ] **Manual:** make the model repo public when ready (Hugging Face → repo → Settings).
 
+### M7: Model improvements (in progress)
+Goal: a second architecture on the same split, and a fix for small enhancing tumor
+(ET < 5 mL, Dice 0.54 on test). Every choice is made on **validation** (73 cases, 20 with
+0 < ET < 5 mL); the test split is evaluated **once**, at the end, for all frozen candidates.
+
+Measured on the RTX 3070 (batch 1, 128³, AMP, model step only): SegResNet 4.7 M params,
+2.6 GiB, 0.13 s; DynUNet 32–320 31.2 M, 2.6 GiB, 0.19 s; UNETR 102.5 M, 3.5 GiB, 0.18 s.
+The baseline's full step took 0.63 s, so training was limited by data loading, not the GPU.
+
+- [x] **Second architecture: DynUNet**, the nnU-Net 3d_fullres-style 3D U-Net
+  ([`configs/dynunet_baseline.yaml`](../configs/dynunet_baseline.yaml)). Same split, patches,
+  loss, optimizer and 200-epoch schedule as the baseline, so only the network changes. Not
+  UNETR: it fits, but a ViT encoder needs far more than 338 cases (or pretraining) and its
+  16³ patch tokens are coarse for small ET. MONAI's `UNet` is not used either: its first
+  layer is strided, so it has no full-resolution features.
+- [x] Disk cache (`data.cache_dir`) keyed by the transform pipeline; training labels stored
+  as uint8 (~70 MB per case).
+- [x] Small-ET options, cheapest first: (A) post-processing tuned on validation
+  (`brats_seg.postprocess`: per-region thresholds, minimum component size, ET ⊂ TC ⊂ WT
+  nesting), no training; (B) region-weighted loss (`optim.region_weights`) and an optional
+  ET Tversky term (`optim.lambda_tversky_et`); (C) ET-centred patch sampling
+  (`data.sampling=labels`, `data.label_ratios`).
+- [x] `brats_seg.compare`: overall table, ET / TC size bins, small-ET detection, paired
+  bootstrap 95% intervals.
+- [ ] Step 0: cache + 2-epoch timing test. Step 1: DynUNet, 200 epochs.
+- [ ] Step 2: validation probabilities and post-processing search for both models.
+- [ ] Step 3: region-weighted loss run; step 4 (optional): ET-centred sampling run.
+- [ ] Step 5: one test evaluation of the frozen candidates; comparison and size tables in
+  [RESULTS.md](RESULTS.md).
+
+Decision rule, fixed before any test run: a small-ET variant is adopted only if validation ET
+Dice on 0 < ET < 5 mL rises (paired bootstrap 95% interval above 0) and the mean Dice over
+all regions drops by at most 0.005.
+
 ## Manual steps
 
 These need you; they can't be automated from this repo.

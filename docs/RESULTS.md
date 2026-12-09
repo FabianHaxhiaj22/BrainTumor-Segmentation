@@ -162,8 +162,9 @@ The six cases with the lowest mean Dice all have a small core or small enhancing
 
 ```bash
 # needs the trained checkpoint (not in git) and the MSD data in data/raw/
-uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt \
+    --figures docs/figures
 ```
 
-This writes `outputs/eval/segresnet_baseline/per_case.csv`, `summary.json` and `summary.md`
-(git-ignored) and the figures in `docs/figures/`. `--subset val` evaluates the validation split instead; the training split is refused.
+This writes `outputs/eval/segresnet_baseline/test/per_case.csv`, `summary.json` and
+`summary.md` (git-ignored) and, with `--figures`, the figures in `docs/figures/`. `--subset val` evaluates the validation split instead; the training split is refused.

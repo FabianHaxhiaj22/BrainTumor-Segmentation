@@ -174,7 +174,9 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.preview` | Writes PNG previews (axial, coronal, sagittal) of preprocessed cases with the regions overlaid. |
 | `brats_seg.eda` | Per-case geometry, region volumes, intensity percentiles and sequence coverage, plus the data-card figures. |
 | `brats_seg.train` | SegResNet / UNet training with Dice + BCE, mixed precision and sliding-window validation. |
-| `brats_seg.evaluate` | Test-split inference from a checkpoint; per-case Dice and HD95 per region, summary tables. |
+| `brats_seg.evaluate` | Test- or validation-split inference from a checkpoint; per-case Dice and HD95 per region, summary tables; optional post-processing and saved validation probabilities. |
+| `brats_seg.postprocess` | Per-region thresholds, small-component removal and region nesting, tuned on validation only. |
+| `brats_seg.compare` | Compares evaluated models case by case: overall table, tumor-size bins, small-ET detection, paired bootstrap differences. |
 | `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
 | `brats_seg.inference` | Weight export and single-case segmentation from four NIfTI files, with input checks. |
 | `brats_seg.app` / `brats_seg.space` | The Gradio demo and the script that builds its Hugging Face Space folder. |
@@ -249,7 +251,8 @@ Full table with HD95 mean ± std, training curves, best / median / worst cases, 
 and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
 
 ```bash
-uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt \
+    --figures docs/figures
 ```
 
 ## Demo

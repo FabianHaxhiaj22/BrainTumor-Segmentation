@@ -24,6 +24,8 @@ MUST_BE_IGNORED = [
     "outputs/runs/smoke/log.csv",
     "outputs/eda/case_stats.csv",
     "outputs/eval/segresnet_baseline/per_case.csv",
+    "outputs/eval/segresnet_baseline/val/probs/BRATS_001.npz",
+    "data/cache/msd/0a1b2c.pt",
     "checkpoints/segresnet_baseline/last.pt",
     "outputs/space/model/model.pt",
     "outputs/space/examples/BRATS_171/flair.nii.gz",

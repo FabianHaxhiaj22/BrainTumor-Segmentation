@@ -1,0 +1,48 @@
+# M7: nnU-Net-style 3D U-Net (MONAI DynUNet) on MSD Task01, WT/TC/ET as 3 sigmoid channels.
+# Same split, patches, loss, optimizer, schedule and validation as segresnet_baseline.yaml;
+# only the network changes. Measured on the RTX 3070: 31.2 M params, ~2.6 GiB peak at 128^3.
+run_name: dynunet_baseline
+seed: 42
+deterministic: false
+
+data:
+  source: msd
+  root: data/raw
+  split: splits/msd_task01.json
+  patch_size: [128, 128, 128]
+  spacing: [1.0, 1.0, 1.0]
+  batch_size: 1
+  num_workers: 8
+  cache_dir: data/cache   # preprocessed cases on disk (~70 MB each), shared with other runs
+  sampling: random
+  max_train_cases: null
+  max_val_cases: null
+
+model:
+  name: dynunet
+  filters: [32, 64, 128, 256, 320, 320]   # nnU-Net 3d_fullres widths; level 1 at full size
+  dropout: 0.0                            # nnU-Net uses no dropout
+  deep_supervision: false                 # off: keeps the loss identical to the baseline
+
+optim:
+  lr: 2.0e-4
+  weight_decay: 1.0e-5
+  lambda_dice: 1.0
+  lambda_bce: 1.0
+  region_weights: [1.0, 1.0, 1.0]
+
+train:
+  epochs: 200
+  amp: true
+  val_every: 5
+  grad_clip: 1.0
+  steps_per_epoch: null
+
+val:
+  sw_batch_size: 2
+  overlap: 0.5
+  threshold: 0.5
+
+output:
+  checkpoint_dir: checkpoints
+  log_dir: outputs/runs
