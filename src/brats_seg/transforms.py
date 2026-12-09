@@ -43,6 +43,21 @@ CROP_CLASSES = ("background", "WT", "TC", "ET")
 CROP_LABEL = "crop_label"
 
 
+class Compactd(MapTransform):
+    """Copy each tensor into storage of its own size.
+
+    ``CropForegroundd`` returns a view of the uncropped volume, and ``torch.save`` (the disk
+    cache) writes a view's whole storage: about 2.7x the cropped image. Copying is cheap next
+    to loading and resampling.
+    """
+
+    def __call__(self, data: Mapping[Hashable, object]) -> dict[Hashable, object]:
+        d = dict(data)
+        for key in self.key_iterator(d):
+            d[key] = torch.as_tensor(d[key]).clone(memory_format=torch.contiguous_format)
+        return d
+
+
 class CropClassesd(MapTransform):
     """Add ``crop_label``: 4 channels (no tumor, WT, TC, ET) to pick patch centres from.
 
@@ -73,6 +88,7 @@ def _preprocess(convention: LabelConvention, spacing: Sequence[float]) -> list:
         # Foreground = voxels where any channel is > 0 (the skull-stripped brain).
         CropForegroundd(keys=KEYS, source_key="image", allow_smaller=True),
         NormalizeIntensityd(keys="image", nonzero=True, channel_wise=True),
+        Compactd(keys=KEYS),
     ]
 
 

@@ -19,7 +19,7 @@ from brats_seg.postprocess import PostProcess, nest_regions, region_dice_grid, r
 from brats_seg.sources import msd_datalist
 from brats_seg.split import load_split
 from brats_seg.train import DiceBCELoss, build_loss, build_model, supervised_loss, train
-from brats_seg.transforms import get_train_transforms
+from brats_seg.transforms import Compactd, get_train_transforms
 
 ROOT = Path(__file__).resolve().parents[1]
 DYN = ["model.name=dynunet", "model.filters=[4, 8, 16]"]
@@ -89,6 +89,13 @@ def test_label_sampling_centres_patches_on_et(msd_root: Path) -> None:
         get_train_transforms(MSD_TASK01, sampling="tumor")
     with pytest.raises(ValueError, match="label_ratios"):
         get_train_transforms(MSD_TASK01, sampling="labels", label_ratios=[1, 1])
+
+
+def test_preprocessed_tensors_own_exact_storage() -> None:
+    view = torch.arange(4 * 20 * 20 * 20, dtype=torch.float32).reshape(4, 20, 20, 20)[:, 2:9]
+    out = Compactd(keys="image")({"image": view})["image"]
+    assert torch.equal(out, view) and out.is_contiguous()
+    assert out.untyped_storage().nbytes() == out.numel() * out.element_size()
 
 
 def test_cache_is_keyed_by_the_pipeline(msd_root: Path, tiny_cfg, tmp_path: Path) -> None:

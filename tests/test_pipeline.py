@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from monai.transforms import NormalizeIntensityd
 from PIL import Image
 
 from brats_seg.datasets import build_datasets
@@ -97,7 +98,9 @@ def test_brats_pipeline_stacks_channels_in_order(brats_root: Path) -> None:
     # Without normalization each channel would hold its constant offset; check the order
     # before the last (normalizing) transform.
     loaded = item
-    for t in transform.transforms[:-2]:
+    for t in transform.transforms:
+        if isinstance(t, NormalizeIntensityd):
+            break
         loaded = t(loaded)
     image = torch.as_tensor(loaded["image"])
     brain = image[0] > 0
