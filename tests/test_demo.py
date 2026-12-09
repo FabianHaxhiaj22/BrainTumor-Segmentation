@@ -213,7 +213,7 @@ def test_app_callbacks(weights: Path, examples: Path) -> None:
     view, image, slider, volumes, status = app.segment_example(title, "axial", "FLAIR", True)
     assert image.ndim == 3 and image.shape[-1] == 3
     assert isinstance(slider, gr.Slider)
-    assert "| WT |" in volumes and "| ET |" in volumes
+    assert "| **WT**: Whole tumor" in volumes and "| **ET**: Enhancing tumor" in volumes
     assert "on CPU" in status
     app.segment_example(title, "coronal", "T1c", False)
     assert len(calls) == 1  # second call comes from the cache

@@ -3,8 +3,11 @@
 A small web app that runs the SegResNet baseline on one case and shows the result.
 **Not for clinical use. Not medical advice.** The disclaimer is shown at the top of the page.
 
-Status (2026-12-09): built and tested locally. **Not published yet.** The Space folder is
-assembled locally in `outputs/space/` (git-ignored); uploading it is a manual step (below).
+Status (2026-12-09): built and tested locally. **Local only, not hosted.** Hugging Face now
+requires a paid plan (PRO) to host a Gradio Space on its basic CPU hardware (details
+[below](#hosting-on-hugging-face-needs-a-paid-plan)). The Space folder is assembled locally in
+`outputs/space/` (git-ignored), ready to upload if that changes. The GIF at the top of the
+[README](../README.md) shows the app running locally.
 
 ## What it does
 
@@ -31,14 +34,18 @@ assembled locally in `outputs/space/` (git-ignored); uploading it is a manual st
 # 1. Build the Space folder (needs best.pt and the MSD data; writes outputs/space/, git-ignored)
 uv run --extra cu134 python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
 
-# 2. Start the app on http://127.0.0.1:7860 (uses the GPU if there is one)
+# 2. Start the app on http://127.0.0.1:7860 (the model runs on the CPU, as on a Space)
 uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \
     --examples outputs/space/examples
 ```
 
-## CPU time on the free Space
+The full setup from a fresh clone (install, data, training) is in the README:
+[Run the demo locally](../README.md#run-the-demo-locally). With all threads of my desktop CPU,
+the upload of BRATS_171 in the README GIF took 13.8 s (model 13.3 s).
 
-The free "CPU basic" Space has 2 vCPUs and 16 GB RAM. I measured with torch limited to 2
+## CPU time on a "CPU basic" Space
+
+A "CPU basic" Space has 2 vCPUs and 16 GB RAM. I measured with torch limited to 2
 threads (`OMP_NUM_THREADS=2`), in a clean virtual environment installed only from the Space's
 `requirements.txt` plus Gradio 6.33.0, running the Space's own `app.py`:
 
@@ -49,7 +56,7 @@ threads (`OMP_NUM_THREADS=2`), in a clean virtual environment installed only fro
 | Whole request, including upload, as seen by the client | 23–25 s |
 | An example case shown a second time (results are cached) | < 1 s |
 
-That was on my desktop CPU, so the free Space will probably be slower; the app prints the
+That was on my desktop CPU, so a Space will probably be slower; the app prints the
 measured time after every run. Expect roughly 20–60 s per case.
 
 **Why not make it faster?** A single whole-volume pass instead of sliding windows took 4–5 s,
@@ -125,9 +132,24 @@ Sources: [CC BY-SA 4.0 legal code](https://creativecommons.org/licenses/by-sa/4.
 [CC: Using CC-licensed works for AI training](https://creativecommons.org/using-cc-licensed-works-for-ai-training-2/),
 [CC: Understanding CC licenses and AI training, a legal primer (2025)](https://creativecommons.org/2025/05/15/understanding-cc-licenses-and-ai-training-a-legal-primer/).
 
+## Hosting on Hugging Face needs a paid plan
+
+On 2026-12-09, creating the Space (step 5 below) with a free account failed with
+`402 Payment Required`: *"Static Spaces are free for everyone, but hosting Gradio and Docker
+Spaces on free cpu-basic requires a PRO subscription."* The `huggingface_hub` docs now describe
+the same rule: free accounts have no cpu-basic quota
+([huggingface_hub PR #5037](https://github.com/huggingface/huggingface_hub/pull/5037)). Nothing
+was created on Hugging Face. Options:
+
+- **PRO** (about $9/month at the time of writing): the steps below work unchanged.
+- **A static Space** (free) would need the model to run in the visitor's browser, for example
+  exported to ONNX and run with ONNX Runtime Web, with the preprocessing rewritten in
+  JavaScript.
+- **Local only** (the current choice): run it as described above; the README shows a recording.
+
 ## Manual steps: create and publish the Space
 
-Do these yourself; nothing has been uploaded. Commands use `python -m huggingface_hub.cli.hf`
+These need a Hugging Face account with a paid plan (see above); nothing has been uploaded. Commands use `python -m huggingface_hub.cli.hf`
 because Windows Application Control blocks the `hf.exe` launcher on this machine (elsewhere,
 plain `hf` works). `<user>` is your Hugging Face username.
 
@@ -155,7 +177,7 @@ plain `hf` works). `<user>` is your Hugging Face username.
        --repo-type space --space-sdk gradio --private
    ```
    Or in the browser: <https://huggingface.co/new-space> → name `brain-tumor-segmentation`,
-   license **cc-by-sa-4.0**, SDK **Gradio**, hardware **CPU basic (free)**, visibility
+   license **cc-by-sa-4.0**, SDK **Gradio**, hardware **CPU basic**, visibility
    **Private**.
 6. **Upload** (files over 10 MB, here the weights, are handled automatically):
    ```bash
@@ -167,5 +189,5 @@ plain `hf` works). `<user>` is your Hugging Face username.
    examples and one upload, and note the time the app reports.
 8. **Make it public** when you're happy: Space → *Settings* → *Change visibility*. Then add the
    link to the README.
-9. **Free-tier behavior:** a free Space goes to sleep after some time without visitors and needs
+9. **Sleep:** a Space on CPU basic goes to sleep after some time without visitors and needs
    a short while to wake up on the next visit. To update it later, re-run steps 4 and 6.

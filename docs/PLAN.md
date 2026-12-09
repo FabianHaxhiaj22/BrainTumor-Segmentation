@@ -84,9 +84,9 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [ ] Optional follow-ups: small-component removal, test-time flips, a second seed to
   measure run-to-run variance.
 
-### M5: Web demo (Gradio) (done locally, not published)
-- [x] **Gradio over Streamlit:** free hosting on Hugging Face Spaces, ready-made image and
-  slider components, little code.
+### M5: Web demo (Gradio) (done, local only)
+- [x] **Gradio over Streamlit:** ready-made image and slider components, little code, and made
+  for Hugging Face Spaces (which no longer host Gradio apps for free, see below).
 - [x] `brats_seg.app`: upload four NIfTI sequences or pick a held-out test example, run
   `best.pt`, slice viewer (slider, plane, sequence, overlay toggle) with WT/TC/ET colors and
   volumes in mL. Disclaimer at the top of the page.
@@ -97,8 +97,10 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   with attribution; code stays MIT. Details in [`docs/DEMO.md`](DEMO.md).
 - [x] `python -m brats_seg.space` builds the Space folder locally (git-ignored); tested in a clean
   environment with only the Space's requirements.
-- [ ] **Manual:** create the HF account and token, create the Space and upload (steps in
-  [`docs/DEMO.md`](DEMO.md#manual-steps-create-and-publish-the-space)).
+- [x] HF account and token set up. Creating the Space failed (402): Gradio Spaces on CPU basic
+  now need a paid plan ([`docs/DEMO.md`](DEMO.md#hosting-on-hugging-face-needs-a-paid-plan)).
+- [x] Local only for now: README shows a GIF of the app on BRATS_171 and the steps to run it
+  locally.
 
 ### M6: Polish
 - Model card (intended use, limitations, data, metrics), architecture figure, results
@@ -189,7 +191,7 @@ if you run out of memory. If local training is too slow, a cloud notebook GPU (K
 Colab) or a rented GPU is an option. Check the dataset terms before uploading BraTS data
 to a third-party service.
 
-### 3. Publish the demo (M5)
-- Create a Hugging Face account and token, then the Space: see
-  [`docs/DEMO.md`](DEMO.md#manual-steps-create-and-publish-the-space).
+### 3. Publish the demo (M5, optional, paid)
+- Hosting the Gradio app on Hugging Face needs a paid plan (PRO). With one, create the Space:
+  see [`docs/DEMO.md`](DEMO.md#manual-steps-create-and-publish-the-space).
 - Weights and example cases go out under CC BY-SA 4.0 with attribution (reasoning in DEMO.md).

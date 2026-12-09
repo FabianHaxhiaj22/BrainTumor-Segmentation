@@ -27,7 +27,7 @@ from brats_seg.sources import CHANNELS
 from brats_seg.train import build_model, sliding_window_logits
 from brats_seg.transforms import get_inference_transforms
 
-# Input limits, sized for a free 2-vCPU Space. A BraTS volume is 240 x 240 x 155 at 1 mm.
+# Input limits, sized for a 2-vCPU "CPU basic" Space. A BraTS volume is 240 x 240 x 155 at 1 mm.
 MAX_INPUT_VOXELS = 256**3
 MAX_BRAIN_EXTENT_MM = 240  # per axis, after resampling to 1 mm and cropping to the brain
 MIN_ZERO_FRACTION = 0.3  # skull-stripped scans have a lot of exact-zero background

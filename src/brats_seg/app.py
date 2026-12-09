@@ -89,8 +89,8 @@ def legend_html() -> str:
 
 
 def volumes_markdown(result: Segmentation) -> str:
-    rows = [f"| {r} | {REGION_TEXT[r]} | {v:.1f} |" for r, v in result.volumes_ml().items()]
-    return "| Region | Meaning | Volume (mL) |\n|---|---|---|\n" + "\n".join(rows)
+    rows = [f"| **{r}**: {REGION_TEXT[r]} | {v:.1f} |" for r, v in result.volumes_ml().items()]
+    return "| Region | Volume (mL) |\n|---|---:|\n" + "\n".join(rows)
 
 
 def status_markdown(result: Segmentation, title: str, device: str = "CPU") -> str:
