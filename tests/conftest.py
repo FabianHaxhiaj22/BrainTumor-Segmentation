@@ -9,6 +9,9 @@ import nibabel as nib
 import numpy as np
 import pytest
 
+from brats_seg.sources import msd_datalist
+from brats_seg.split import make_split, save_split
+
 SHAPE = (40, 36, 32)
 
 
@@ -83,3 +86,25 @@ def brats_root(tmp_path: Path) -> Path:
             )
         _save(label, root / case_id / f"{case_id}-seg.nii.gz")
     return root
+
+
+@pytest.fixture
+def tiny_cfg(msd_root: Path, tmp_path: Path) -> list[str]:
+    """`--set` overrides for a 2-epoch run on the synthetic MSD cases, outputs in tmp_path."""
+    ids = [i["id"] for i in msd_datalist(msd_root)]
+    split = tmp_path / "split.json"
+    save_split(make_split(ids, val_fraction=0.34, test_fraction=0.34, seed=0), split)
+    overrides = [
+        f"data.root={msd_root.as_posix()}",
+        f"data.split={split.as_posix()}",
+        "data.patch_size=[16, 16, 16]",
+        "data.num_workers=0",
+        "model.init_filters=8",
+        "train.epochs=2",
+        "train.val_every=1",
+        "val.sw_batch_size=1",
+        f"output.checkpoint_dir={(tmp_path / 'ckpt').as_posix()}",
+        f"output.log_dir={(tmp_path / 'runs').as_posix()}",
+        "run_name=tiny",
+    ]
+    return overrides

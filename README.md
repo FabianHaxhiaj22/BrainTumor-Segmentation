@@ -17,9 +17,10 @@ Train and evaluate a 3D deep learning model that segments brain tumor sub-region
 multi-modal MRI, report per-region accuracy honestly, and present the result in a small
 interactive web demo.
 
-**Status:** M1 (data pipeline and [data card](docs/DATA.md)) done on the MSD
-Task01_BrainTumour set. M3 baseline training code is in place and smoke-tested; the full
-training run is next. No results yet. See [docs/PLAN.md](docs/PLAN.md) for milestones.
+**Status:** M1–M4 done on the MSD Task01_BrainTumour set: data pipeline and
+[data card](docs/DATA.md), SegResNet baseline trained for 200 epochs, and evaluated on the
+held-out test split ([results](docs/RESULTS.md)). Next: the Gradio demo (M5). See
+[docs/PLAN.md](docs/PLAN.md) for milestones.
 
 ## Dataset
 
@@ -89,6 +90,9 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.datasets` | Builds train/val/test MONAI datasets from a source and a split file, optionally caching preprocessing on disk. |
 | `brats_seg.preview` | Writes PNG previews (axial, coronal, sagittal) of preprocessed cases with the regions overlaid. |
 | `brats_seg.eda` | Per-case geometry, region volumes, intensity percentiles and sequence coverage, plus the data-card figures. |
+| `brats_seg.train` | SegResNet / UNet training with Dice + BCE, mixed precision and sliding-window validation. |
+| `brats_seg.evaluate` | Test-split inference from a checkpoint; per-case Dice and HD95 per region, summary tables. |
+| `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
 
 To switch to BraTS later, put the case folders under `data/raw/`, write a split with
 `--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
@@ -136,6 +140,31 @@ Outputs (git-ignored): `checkpoints/<run_name>/last.pt` and `best.pt` (best mean
 plus `outputs/runs/<run_name>/log.csv` (loss, learning rate, val Dice per region, epoch time,
 peak GPU memory) and `config.yaml`.
 
+## Results (M4)
+
+SegResNet baseline (`best.pt`, epoch 105, picked on validation) on the **held-out test split,
+73 cases** never used for training or model selection:
+
+| Region | Dice mean ± std | Dice median | HD95 median (mm) |
+|---|---|---|---|
+| WT (whole tumor) | 0.905 ± 0.068 | 0.919 | 3.5 |
+| TC (tumor core) | 0.838 ± 0.139 | 0.880 | 5.4 |
+| ET (enhancing tumor) | 0.795 ± 0.224 | 0.881 | 2.2 |
+
+- Small regions are the main weakness: ET Dice averages 0.54 on the 18 test cases with less
+  than 5 mL of enhancing tumor, and 0.89 when it is 15 mL or more.
+- The one test case without enhancing tumor is scored with the BraTS convention (Dice 1 and
+  HD95 0 if the prediction is also empty); the model correctly predicted no ET there.
+- MSD Task01 is older BraTS 2016/17 data, so these numbers are not comparable with BraTS
+  challenge leaderboards.
+
+Full table with HD95 mean ± std, training curves, best / median / worst cases, failure analysis
+and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
+
+```bash
+uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
+```
+
 ## Planned pipeline
 
 1. **Preprocessing** (done in M1, see above): four channels, WT/TC/ET labels, RAS, 1 mm,
@@ -143,9 +172,9 @@ peak GPU memory) and `config.yaml`.
    fixed patient-level split.
 2. **Model** (code done in M3, see above): SegResNet trained with Dice + BCE loss, mixed
    precision and sliding-window validation, sized to fit an 8 GB GPU.
-3. **Evaluation:** Dice per tumor region (ET, TC, WT), plus 95th-percentile Hausdorff
-   distance, reported per case and as mean ± std on a held-out test split, with
-   qualitative overlays of good and failure cases.
+3. **Evaluation** (done in M4, see above): Dice and HD95 per tumor region (WT, TC, ET), per
+   case and as mean ± std and median on the held-out test split, with best / median / worst
+   overlays and a failure analysis.
 4. **Demo:** a Gradio app that loads a NIfTI case, runs inference and shows slice-by-slice
    overlays of the predicted regions, carrying the same disclaimer as this README.
 
@@ -190,16 +219,17 @@ uv run --extra cu134 pre-commit run --all-files
 ## Project layout
 
 ```
-src/brats_seg/   package code (data pipeline, EDA, training; evaluation in M4)
+src/brats_seg/   package code (data pipeline, EDA, training, evaluation)
 configs/         training configs (YAML)
 splits/          fixed train/val/test splits (case IDs only, no images)
 tests/           pytest suite (synthetic volumes only, no patient data)
 docs/PLAN.md     milestones and manual setup steps
 docs/DATA.md     data card (source, license, labels, statistics)
-docs/figures/    data-card figures (aggregate statistics, no patient images)
+docs/RESULTS.md  test results, figures, failure analysis and limitations
+docs/figures/    data-card and results figures (three single test slices, CC BY-SA 4.0)
 data/            local datasets, git-ignored (never committed)
 checkpoints/     model weights, git-ignored (never committed)
-outputs/         previews, EDA tables and training logs, git-ignored
+outputs/         previews, EDA tables, training logs and per-case metrics, git-ignored
 ```
 
 ## Data acknowledgement

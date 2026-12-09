@@ -33,8 +33,11 @@ with that command.
     segmentation labels and radiomic features", *Scientific Data* 4, 170117 (2017).
 - **ShareAlike:** redistributed data or adaptations of it (preprocessed volumes, slice images
   in the README or demo) must carry the same license and credit.
-- This repository stores no imaging data. `splits/` holds case IDs only, and the figures in
-  `docs/figures/` show aggregate statistics, not patient images.
+- This repository stores no imaging data (no volumes). `splits/` holds case IDs only. The
+  data-card figures in `docs/figures/` show aggregate statistics. The three
+  `test_case_*.png` figures in [RESULTS.md](RESULTS.md) each show one axial slice of an MSD
+  case; they are adaptations of the data and so are shared under CC BY-SA 4.0 with the
+  credit above, which is also printed on each image.
 
 ## Label convention
 
