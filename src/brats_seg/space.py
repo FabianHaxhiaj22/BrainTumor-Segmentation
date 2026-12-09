@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.space \\
+    uv run --no-sync python -m brats_seg.space \\
         --checkpoint checkpoints/segresnet_baseline/best.pt --cases BRATS_171 BRATS_381
 
 Writes ``outputs/space/`` (git-ignored): ``app.py``, ``requirements.txt``, a ``README.md``

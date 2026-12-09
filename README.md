@@ -48,6 +48,63 @@ How to run it: [Run the demo locally](#run-the-demo-locally).*
 | [Demo](docs/DEMO.md) | The Gradio app, CPU timing, input limits, license of weights and examples |
 | [Plan](docs/PLAN.md) | Milestones, decisions and the manual steps (data access, GPU) |
 
+**Author:** [FabianHaxhiaj22](https://github.com/FabianHaxhiaj22) on GitHub · Questions and
+feedback are welcome as GitHub issues.
+
+## Setup and quick start
+
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Pick the PyTorch build for your
+machine once, at install time:
+
+```bash
+git clone https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation.git
+cd BrainTumor-Segmentation
+
+uv sync --extra cpu      # CPU only: enough for the demo and the tests
+uv sync --extra cu134    # or: NVIDIA GPU (CUDA), needed for training in reasonable time
+```
+
+All other commands use `uv run --no-sync`, which runs in the environment exactly as installed.
+A plain `uv run` would re-sync it and could swap the NVIDIA GPU (CUDA) build of PyTorch for the
+CPU one. To check that PyTorch sees the GPU:
+
+```bash
+uv run --no-sync python -c "import torch; print(torch.cuda.is_available())"
+```
+
+### Run the demo locally
+
+**With the trained weights (no training, a few minutes).** The weights and two held-out example
+cases are in the Hugging Face model repo
+[`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet)
+(CC BY-SA 4.0). The repo is **private for now**, so until it is public the download needs a
+Hugging Face login with access to it.
+
+```bash
+uv run --no-sync python -m brats_seg.hub download          # 45 MB into outputs/hub/ (git-ignored)
+uv run --no-sync python -m brats_seg.app --weights outputs/hub/model.pt --examples outputs/hub/examples
+# then open http://127.0.0.1:7860 (Ctrl+C stops the app)
+```
+
+**Or train your own** (MSD Task01 download of about 7.6 GB, about 10 h on an RTX 3070):
+
+```bash
+uv run --no-sync python -m brats_seg.download   # MSD Task01 into data/raw/ (git-ignored)
+uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml
+uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt --examples outputs/space/examples
+```
+
+### Development
+
+```bash
+uv run --no-sync pre-commit install           # lint, format and data checks on every commit
+uv run --no-sync ruff check .                 # lint
+uv run --no-sync ruff format .                # format
+uv run --no-sync python -m pytest             # tests (synthetic data only, CPU or GPU)
+uv run --no-sync pre-commit run --all-files
+```
+
 ## Dataset
 
 **Target: BraTS adult glioma (GLI)**, the Brain Tumor Segmentation challenge dataset
@@ -92,16 +149,16 @@ from the official source under its own terms (see [docs/PLAN.md](docs/PLAN.md#ma
 
 ```bash
 # 1. Download MSD Task01 (~7.6 GB archive, MD5-checked) into data/raw/ (git-ignored)
-uv run --extra cu134 python -m brats_seg.download
+uv run --no-sync python -m brats_seg.download
 
 # 2. (Re)create the fixed patient-level split (already committed: splits/msd_task01.json)
-uv run --extra cu134 python -m brats_seg.split --source msd --seed 42
+uv run --no-sync python -m brats_seg.split --source msd --seed 42
 
 # 3. Save PNG previews with the WT/TC/ET mask overlaid to outputs/previews/
-uv run --extra cu134 python -m brats_seg.preview --n 4
+uv run --no-sync python -m brats_seg.preview --n 4
 
 # 4. Exploratory statistics: outputs/eda/ (CSV + summary) and docs/figures/
-uv run --extra cu134 python -m brats_seg.eda
+uv run --no-sync python -m brats_seg.eda
 ```
 
 Dataset facts (license, label convention, split sizes, region volumes, intensity ranges and
@@ -121,6 +178,8 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
 | `brats_seg.inference` | Weight export and single-case segmentation from four NIfTI files, with input checks. |
 | `brats_seg.app` / `brats_seg.space` | The Gradio demo and the script that builds its Hugging Face Space folder. |
+| `brats_seg.hub` | Builds, uploads (private by default) and downloads the Hugging Face model repo with the weights and example cases. |
+| `brats_seg.architecture` | Draws the architecture figure from the config and the model. |
 
 To switch to BraTS later, put the case folders under `data/raw/`, write a split with
 `--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
@@ -140,6 +199,11 @@ U-Net with residual blocks. I chose it over MONAI's plain `UNet` because:
 
 `UNet` stays available as a comparison (`--set model.name=unet`).
 
+![SegResNet as trained here: a 4-channel 128³ input, an encoder with 16, 32, 64 and 128 channels at 128³, 64³, 32³ and 16³, a decoder that upsamples and adds the encoder features of the same size, and a 1×1×1 convolution to three sigmoid outputs for WT, TC and ET](docs/figures/architecture.png)
+
+The figure is drawn from the config and the model itself
+(`uv run --no-sync python -m brats_seg.architecture`).
+
 | Setting | Value |
 |---|---|
 | Input / output | 4 channels (FLAIR, T1, T1c, T2) → 3 sigmoid channels (WT, TC, ET) |
@@ -155,13 +219,13 @@ Any of them can be overridden on the command line with `--set key.sub=value`.
 
 ```bash
 # Smoke test: 2 epochs on 16 train / 4 val cases (~1.5 min on an RTX 3070)
-uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml     --set run_name=smoke train.epochs=2 train.val_every=1 data.max_train_cases=16 data.max_val_cases=4
+uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml     --set run_name=smoke train.epochs=2 train.val_every=1 data.max_train_cases=16 data.max_val_cases=4
 
 # Full baseline: 200 epochs on all 338 training cases (~13 h on an RTX 3070)
-uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml
+uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml
 
 # Resume after an interruption
-uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml --resume
+uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml --resume
 ```
 
 Outputs (git-ignored): `checkpoints/<run_name>/last.pt` and `best.pt` (best mean val Dice),
@@ -185,7 +249,7 @@ Full table with HD95 mean ± std, training curves, best / median / worst cases, 
 and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
 
 ```bash
-uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt
 ```
 
 ## Demo
@@ -200,34 +264,11 @@ skull-stripped volumes.
 **Local only for now.** The app was built for a Hugging Face Space, but hosting a Gradio Space on
 Hugging Face's basic CPU hardware now needs a paid plan (PRO), so the demo is not hosted. The
 Space folder and the upload steps are ready in [docs/DEMO.md](docs/DEMO.md) for when it is.
+To run it yourself, see [Run the demo locally](#run-the-demo-locally).
 
-### Run the demo locally
+Timing, input limits and the CC BY-SA 4.0 terms for the weights and example cases:
+**[docs/DEMO.md](docs/DEMO.md)**.
 
-The trained weights and the MSD data are not in this repository, so the demo needs the dataset
-and a trained checkpoint on your machine. On a machine without an NVIDIA GPU, use
-`--extra cpu` instead of `--extra cu134` everywhere.
-
-```bash
-# 1. Get the code and install (Python 3.12 and uv)
-git clone https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation.git
-cd BrainTumor-Segmentation
-uv sync --extra cu134
-
-# 2. Download MSD Task01 into data/raw/ (~7.6 GB) and train the baseline (~10 h on an RTX 3070);
-#    this writes checkpoints/segresnet_baseline/best.pt
-uv run --extra cu134 python -m brats_seg.download
-uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml
-
-# 3. Export the weights and the two example cases to outputs/space/ (git-ignored)
-uv run --extra cu134 python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
-
-# 4. Start the app, then open http://127.0.0.1:7860 in a browser (Ctrl+C stops it)
-uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \
-    --examples outputs/space/examples
-```
-
-Timing, input limits, the CC BY-SA 4.0 terms for the weights and example cases, and the steps to
-create a Space: **[docs/DEMO.md](docs/DEMO.md)**.
 
 ## What I'd do next
 
@@ -242,46 +283,12 @@ create a Space: **[docs/DEMO.md](docs/DEMO.md)**.
   split.
 - **Shorter schedule:** validation Dice stopped improving at about epoch 100, so 100–120 epochs
   would likely give the same model in half the time.
-- **Make the demo usable without training:** publish the weights (CC BY-SA 4.0) and host the
-  demo, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
+- **Open up the demo:** make the model repo public (the weights are uploaded, private for now)
+  and host the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
 
 ## Tech stack
 
 Python 3.12 · PyTorch · MONAI · nibabel · Gradio (demo) · uv · Ruff · pytest · pre-commit · GitHub Actions
-
-## Getting started
-
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation.git
-cd BrainTumor-Segmentation
-
-# Install (pick one torch build)
-uv sync --extra cu134   # NVIDIA GPU (CUDA 13.4 wheels)
-uv sync --extra cpu     # CPU only
-
-uv run --extra cu134 pre-commit install   # or --extra cpu
-cp .env.example .env    # then set BRATS_DATA_DIR
-```
-
-`uv run` re-syncs the environment, so always pass the same `--extra` you installed with.
-Otherwise uv replaces the CUDA build of torch with the CPU one.
-
-Check that the GPU is visible:
-
-```bash
-uv run --extra cu134 python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
-```
-
-## Development
-
-```bash
-uv run --extra cu134 ruff check .          # lint
-uv run --extra cu134 ruff format .         # format
-uv run --extra cu134 python -m pytest      # tests (synthetic data only, CPU or GPU)
-uv run --extra cu134 pre-commit run --all-files
-```
 
 ## Project layout
 

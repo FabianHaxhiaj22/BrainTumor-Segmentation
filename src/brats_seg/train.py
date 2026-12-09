@@ -2,13 +2,13 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml
+    uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml
     # smoke test: 2 epochs on a few cases
-    uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml \\
+    uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml \\
         --set run_name=smoke train.epochs=2 train.val_every=1 \\
         data.max_train_cases=8 data.max_val_cases=2
     # resume an interrupted run from checkpoints/<run_name>/last.pt
-    uv run --extra cu134 python -m brats_seg.train --config ... --resume
+    uv run --no-sync python -m brats_seg.train --config ... --resume
 
 Outputs: ``checkpoints/<run_name>/{last,best}.pt`` and ``outputs/runs/<run_name>/`` with
 ``config.yaml`` and ``log.csv`` (one row per epoch). Both folders are git-ignored.

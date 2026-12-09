@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.eda --source msd --root data/raw \\
+    uv run --no-sync python -m brats_seg.eda --source msd --root data/raw \\
         --split splits/msd_task01.json
 
 Writes ``outputs/eda/case_stats.csv`` and ``outputs/eda/summary.md`` (git-ignored) and two

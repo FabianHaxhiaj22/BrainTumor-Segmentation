@@ -153,6 +153,7 @@ cu134 = [
 [package.dev-dependencies]
 demo = [
     { name = "gradio" },
+    { name = "huggingface-hub" },
 ]
 dev = [
     { name = "pre-commit" },
@@ -176,7 +177,10 @@ requires-dist = [
 provides-extras = ["cpu", "cu134"]
 
 [package.metadata.requires-dev]
-demo = [{ name = "gradio", specifier = ">=6.33.0" }]
+demo = [
+    { name = "gradio", specifier = ">=6.33.0" },
+    { name = "huggingface-hub", specifier = ">=2.6.0" },
+]
 dev = [
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pytest", specifier = ">=9.2.0" },

@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.download [--root data/raw] [--parts 8]
+    uv run --no-sync python -m brats_seg.download [--root data/raw] [--parts 8]
 
 The archive (about 7 GB) comes from MONAI's mirror of the Decathlon data. It is fetched in
 parallel byte ranges (a single stream is slow), checked against MONAI's MD5 hash and then

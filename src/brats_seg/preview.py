@@ -5,7 +5,7 @@ largest tumor area in FLAIR and T1c, plus axial, coronal and sagittal overlays o
 
 Usage::
 
-    uv run --extra cu134 python -m brats_seg.preview --source msd --root data/raw \\
+    uv run --no-sync python -m brats_seg.preview --source msd --root data/raw \\
         --split splits/msd_task01.json --n 4 --out outputs/previews
 """
 

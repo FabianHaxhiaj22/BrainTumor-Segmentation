@@ -21,7 +21,7 @@ come from [RESULTS.md](RESULTS.md), which has the figures and the per-case analy
 | Checkpoint | `best.pt`: epoch 105 of 200, chosen by the highest mean validation Dice (0.828) |
 | Version / date | baseline, trained and evaluated December 2026 |
 | Code | [`configs/segresnet_baseline.yaml`](../configs/segresnet_baseline.yaml), [`src/brats_seg/`](../src/brats_seg/); MIT license |
-| Weights | not distributed (not in this repository, not hosted). If shared, they go out under CC BY-SA 4.0 with the data attribution, see [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means) |
+| Weights | Hugging Face model repo [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet), **private for now**; CC BY-SA 4.0 with the data attribution (reasoning in [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means)). Not in the GitHub repository |
 
 ## Intended use
 
@@ -117,8 +117,10 @@ Volumes are not biased overall: the median ratio of predicted to true volume is 
 ## How to reproduce
 
 Training, evaluation and the demo run from the commands in the [README](../README.md) and
-[RESULTS.md](RESULTS.md#reproduce). The weights are not published, so reproducing means
-downloading MSD Task01 and training (about 10 h on an RTX 3070).
+[RESULTS.md](RESULTS.md#reproduce). To run the demo without training, download the weights
+and two example cases with `python -m brats_seg.hub download` (while the model repo is
+private, this needs a Hugging Face login with access to it). Retraining from scratch takes
+the MSD Task01 download and about 10 h on an RTX 3070.
 
 ## Citation and acknowledgement
 

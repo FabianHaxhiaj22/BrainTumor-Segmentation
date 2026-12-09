@@ -56,4 +56,4 @@ repos:
         name: forbid imaging data and model checkpoints
         entry: Imaging data and checkpoints must not be committed (see .gitignore).
         language: fail
-        files: \.(nii|nii\.gz|dcm|mha|mhd|nrrd|pt|pth|ckpt|onnx|safetensors)$
+        files: \.(nii|nii\.gz|dcm|mha|mhd|nrrd|npy|npz|pt|pth|ckpt|onnx|safetensors)$
