@@ -21,21 +21,10 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
 from brats_seg.labels import REGIONS
+from brats_seg.overlay import OVERLAY_COLORS, OVERLAY_NAMES, regions_to_overlay
 from brats_seg.sources import CHANNELS, get_source
 from brats_seg.split import load_split
 from brats_seg.transforms import get_eval_transforms
-
-# Overlay classes, innermost wins: 1 = edema / rest of WT, 2 = TC without ET, 3 = ET.
-OVERLAY_COLORS = ["#2ca02c", "#ffd92f", "#d62728"]
-OVERLAY_NAMES = ["WT (edema)", "TC (core, non-enhancing)", "ET (enhancing)"]
-
-
-def regions_to_overlay(regions: np.ndarray) -> np.ndarray:
-    """(3, *spatial) binary WT/TC/ET -> (*spatial) ints 0..3 for drawing nested regions."""
-    overlay = np.zeros(regions.shape[1:], dtype=np.uint8)
-    for value, channel in enumerate(regions > 0.5, start=1):
-        overlay[channel] = value
-    return overlay
 
 
 def _show(ax, image: np.ndarray, overlay: np.ndarray | None, title: str) -> None:

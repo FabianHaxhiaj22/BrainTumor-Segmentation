@@ -24,6 +24,9 @@ cpu = ["torch>=2.15.0"]
 cu134 = ["torch>=2.15.0"]
 
 [dependency-groups]
+demo = [
+    "gradio>=6.33.0",
+]
 dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -35,6 +38,8 @@ requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv]
+# `uv sync` installs both groups; the demo group (Gradio) is needed for the app and its tests.
+default-groups = ["dev", "demo"]
 conflicts = [[{ extra = "cpu" }, { extra = "cu134" }]]
 
 [tool.uv.sources]

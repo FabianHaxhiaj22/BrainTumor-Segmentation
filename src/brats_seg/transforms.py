@@ -71,6 +71,24 @@ def get_train_transforms(
     )
 
 
+def get_inference_transforms(spacing: Sequence[float] = DEFAULT_SPACING) -> Compose:
+    """The evaluation preprocessing for an image without a label (new cases, the demo).
+
+    ``image`` may be one 4D file or a list of 3D files in ``CHANNELS`` order.
+    """
+    return Compose(
+        [
+            LoadImaged(keys="image", image_only=True),
+            EnsureChannelFirstd(keys="image"),
+            Orientationd(keys="image", axcodes="RAS", labels=(("L", "R"), ("P", "A"), ("I", "S"))),
+            Spacingd(keys="image", pixdim=tuple(spacing), mode="bilinear"),
+            CropForegroundd(keys="image", source_key="image", allow_smaller=True),
+            NormalizeIntensityd(keys="image", nonzero=True, channel_wise=True),
+            EnsureTyped(keys="image"),
+        ]
+    )
+
+
 def get_eval_transforms(
     convention: LabelConvention,
     spacing: Sequence[float] = DEFAULT_SPACING,
