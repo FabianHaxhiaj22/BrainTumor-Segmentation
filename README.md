@@ -48,9 +48,8 @@ How to run it: [Run the demo locally](#run-the-demo-locally).*
 | [Demo](docs/DEMO.md) | The Gradio app, CPU timing, input limits, license of weights and examples |
 | [Plan](docs/PLAN.md) | Milestones, decisions and the manual steps (data access, GPU) |
 
-**Author:** [FabianHaxhiaj22](https://github.com/FabianHaxhiaj22) on GitHub ·
-[LinkedIn](https://www.linkedin.com/in/YOUR-PROFILE) <!-- TODO: replace YOUR-PROFILE with your LinkedIn handle -->
-· Questions and feedback are welcome as GitHub issues.
+**Author:** [FabianHaxhiaj22](https://github.com/FabianHaxhiaj22) on GitHub · Questions and
+feedback are welcome as GitHub issues.
 
 ## Setup and quick start
 
