@@ -47,6 +47,7 @@ MUST_BE_TRACKED = [
     "src/brats_seg/app.py",
     "docs/figures/training_curves.png",
     "docs/figures/test_case_worst.png",
+    "docs/figures/demo.gif",
 ]
 
 

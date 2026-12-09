@@ -11,6 +11,13 @@
 > treat or make any decision about a patient. If you have a health concern, talk to a
 > qualified clinician.
 
+![The Gradio demo running locally: the four MRI sequences of test case BRATS_171 are uploaded and segmented on CPU, then the slice slider, the overlay toggle, the T1c sequence and the coronal plane are shown next to the WT, TC and ET volumes in mL](docs/figures/demo.gif)
+
+*The demo running locally on held-out test case BRATS_171 (MRI from the Medical Segmentation
+Decathlon Task01 / BraTS, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), see
+[Dataset](#dataset)). The wait is shortened in the GIF; the app reported 13.8 s on CPU.
+How to run it: [Run the demo locally](#run-the-demo-locally).*
+
 ## Goal
 
 Train and evaluate a 3D deep learning model that segments brain tumor sub-regions on
@@ -20,7 +27,7 @@ interactive web demo.
 **Status:** M1–M5 done on the MSD Task01_BrainTumour set: data pipeline and
 [data card](docs/DATA.md), SegResNet baseline trained for 200 epochs, evaluated on the
 held-out test split ([results](docs/RESULTS.md)), and a Gradio demo that runs on CPU
-([demo](docs/DEMO.md), not published yet). See [docs/PLAN.md](docs/PLAN.md) for milestones.
+([demo](docs/DEMO.md), local only for now). See [docs/PLAN.md](docs/PLAN.md) for milestones.
 
 ## Dataset
 
@@ -169,20 +176,44 @@ uv run --extra cu134 python -m brats_seg.evaluate --checkpoint checkpoints/segre
 
 ## Demo (M5)
 
-A Gradio app ([`brats_seg.app`](src/brats_seg/app.py)) for a free Hugging Face CPU Space:
-upload four NIfTI sequences (FLAIR, T1, T1c, T2) or pick one of two held-out test cases, then
-browse the slices with the WT / TC / ET overlay and read the region volumes in mL. It shows the
-"not for clinical use" disclaimer at the top. One case takes about 22 s on 2 CPU threads
-(more on the free Space); inputs are limited to BraTS-sized, skull-stripped volumes.
+A Gradio app ([`brats_seg.app`](src/brats_seg/app.py)): upload four NIfTI sequences (FLAIR,
+T1, T1c, T2) or pick one of two held-out test cases, then browse the slices with the WT / TC / ET
+overlay and read the region volumes in mL. It shows the "not for clinical use" disclaimer at the
+top and the data credits at the bottom. The model runs on the CPU: one case takes about 14 s on
+my desktop CPU and about 22 s limited to 2 threads. Inputs are limited to BraTS-sized,
+skull-stripped volumes.
+
+**Local only for now.** The app was built for a Hugging Face Space, but hosting a Gradio Space on
+Hugging Face's basic CPU hardware now needs a paid plan (PRO), so the demo is not hosted. The
+Space folder and the upload steps are ready in [docs/DEMO.md](docs/DEMO.md) for when it is.
+
+### Run the demo locally
+
+The trained weights and the MSD data are not in this repository, so the demo needs the dataset
+and a trained checkpoint on your machine. On a machine without an NVIDIA GPU, use
+`--extra cpu` instead of `--extra cu134` everywhere.
 
 ```bash
-uv run --extra cu134 python -m brats_seg.space      # build outputs/space/ (git-ignored)
+# 1. Get the code and install (Python 3.12 and uv)
+git clone https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation.git
+cd BrainTumor-Segmentation
+uv sync --extra cu134
+
+# 2. Download MSD Task01 into data/raw/ (~7.6 GB) and train the baseline (~10 h on an RTX 3070);
+#    this writes checkpoints/segresnet_baseline/best.pt
+uv run --extra cu134 python -m brats_seg.download
+uv run --extra cu134 python -m brats_seg.train --config configs/segresnet_baseline.yaml
+
+# 3. Export the weights and the two example cases to outputs/space/ (git-ignored)
+uv run --extra cu134 python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+
+# 4. Start the app, then open http://127.0.0.1:7860 in a browser (Ctrl+C stops it)
 uv run --extra cu134 python -m brats_seg.app --weights outputs/space/model/model.pt \
     --examples outputs/space/examples
 ```
 
 Timing, input limits, the CC BY-SA 4.0 terms for the weights and example cases, and the steps to
-create the Space: **[docs/DEMO.md](docs/DEMO.md)**.
+create a Space: **[docs/DEMO.md](docs/DEMO.md)**.
 
 ## Planned pipeline
 

@@ -28,7 +28,7 @@ from brats_seg.sources import CHANNELS, get_source
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 # What the Space installs besides Gradio (the Gradio SDK brings its own). Torch comes from
-# the CPU wheel index: the free Space has no GPU, and the CPU wheel is much smaller.
+# the CPU wheel index: a CPU basic Space has no GPU, and the CPU wheel is much smaller.
 REQUIREMENTS = ("torch", "monai", "nibabel", "numpy", "pyyaml")
 DEFAULT_CASES = {
     "BRATS_171": "Test case BRATS_171 (median test Dice)",
