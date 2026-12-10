@@ -14,7 +14,7 @@ import yaml
 class DataConfig:
     source: str = "msd"
     root: str = "data/raw"
-    split: str = "splits/msd_task01.json"
+    split: str = "splits/msd_task01_patients.json"
     patch_size: list[int] = field(default_factory=lambda: [128, 128, 128])
     spacing: list[float] = field(default_factory=lambda: [1.0, 1.0, 1.0])
     batch_size: int = 1

@@ -47,6 +47,8 @@ MUST_BE_TRACKED = [
     "src/brats_seg/__init__.py",
     "src/brats_seg/datasets.py",
     "splits/msd_task01.json",
+    "splits/msd_task01_patients.json",
+    "splits/msd_task01_duplicates.json",
     "configs/segresnet_baseline.yaml",
     "docs/DATA.md",
     "docs/figures/region_volumes.png",

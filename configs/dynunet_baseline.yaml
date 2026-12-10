@@ -1,14 +1,14 @@
 # M7: nnU-Net-style 3D U-Net (MONAI DynUNet) on MSD Task01, WT/TC/ET as 3 sigmoid channels.
 # Same split, patches, loss, optimizer, schedule and validation as segresnet_baseline.yaml;
 # only the network changes. Measured on the RTX 3070: 31.2 M params, ~2.6 GiB peak at 128^3.
-run_name: dynunet_baseline
+run_name: dynunet_baseline_v2   # patient-level split
 seed: 42
 deterministic: false
 
 data:
   source: msd
   root: data/raw
-  split: splits/msd_task01.json
+  split: splits/msd_task01_patients.json   # duplicated patients kept in one subset
   patch_size: [128, 128, 128]
   spacing: [1.0, 1.0, 1.0]
   batch_size: 1

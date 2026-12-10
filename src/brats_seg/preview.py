@@ -6,7 +6,7 @@ largest tumor area in FLAIR and T1c, plus axial, coronal and sagittal overlays o
 Usage::
 
     uv run --no-sync python -m brats_seg.preview --source msd --root data/raw \\
-        --split splits/msd_task01.json --n 4 --out outputs/previews
+        --split splits/msd_task01_patients.json --n 4 --out outputs/previews
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Save PNG previews with the mask overlaid.")
     parser.add_argument("--source", default="msd")
     parser.add_argument("--root", type=Path, default=Path("data/raw"))
-    parser.add_argument("--split", type=Path, default=Path("splits/msd_task01.json"))
+    parser.add_argument("--split", type=Path, default=Path("splits/msd_task01_patients.json"))
     parser.add_argument("--subset", default="train", choices=("train", "val", "test"))
     parser.add_argument("--n", type=int, default=4, help="number of cases")
     parser.add_argument("--out", type=Path, default=Path("outputs/previews"))

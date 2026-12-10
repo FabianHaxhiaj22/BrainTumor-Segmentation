@@ -2,8 +2,13 @@
 
 Usage::
 
+    # MSD Task01 repeats patients under different case IDs: group them first
+    uv run --no-sync python -m brats_seg.duplicates --out splits/msd_task01_duplicates.json
     uv run --no-sync python -m brats_seg.split --source msd --root data/raw \\
-        --out splits/msd_task01.json
+        --duplicates splits/msd_task01_duplicates.json --out splits/msd_task01_patients.json
+
+``splits/msd_task01.json`` is the earlier split by case ID, kept to reproduce the first
+results. It leaks duplicated patients across subsets; use ``msd_task01_patients.json``.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ import random
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from brats_seg.duplicates import group_patient_id, load_groups
 from brats_seg.sources import Datalist, get_source
 
 SUBSETS: tuple[str, ...] = ("train", "val", "test")
@@ -29,8 +35,10 @@ def make_split(
 ) -> dict[str, object]:
     """Shuffle patients with ``seed`` and cut them into train/val/test.
 
-    All cases of one patient land in the same subset. The result only depends on the set of
-    case IDs and the seed, not on their input order.
+    All cases of one patient land in the same subset. Patients are taken in shuffled order
+    into test, then val, until each holds its fraction of the *cases*, so subset sizes stay
+    close to the fractions when patients have several cases (at most one patient over). The
+    result only depends on the set of case IDs and the seed, not on their input order.
     """
     if not 0 <= val_fraction < 1 or not 0 <= test_fraction < 1:
         raise ValueError("fractions must be in [0, 1)")
@@ -43,13 +51,14 @@ def make_split(
     patients = sorted(by_patient)
     random.Random(seed).shuffle(patients)
 
-    n_test = round(len(patients) * test_fraction)
-    n_val = round(len(patients) * val_fraction)
-    groups = {
-        "test": patients[:n_test],
-        "val": patients[n_test : n_test + n_val],
-        "train": patients[n_test + n_val :],
-    }
+    n_cases = sum(len(cases) for cases in by_patient.values())
+    targets = {"test": round(n_cases * test_fraction), "val": round(n_cases * val_fraction)}
+    groups: dict[str, list[str]] = {s: [] for s in SUBSETS}
+    counts = dict.fromkeys(SUBSETS, 0)
+    for patient in patients:
+        subset = next((s for s in ("test", "val") if counts[s] < targets[s]), "train")
+        groups[subset].append(patient)
+        counts[subset] += len(by_patient[patient])
     split: dict[str, object] = {"seed": seed}
     for subset in SUBSETS:
         split[subset] = sorted(c for p in groups[subset] for c in by_patient[p])
@@ -91,18 +100,27 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--val-fraction", type=float, default=0.15)
     parser.add_argument("--test-fraction", type=float, default=0.15)
+    parser.add_argument(
+        "--duplicates", type=Path, default=None, help="groups from brats_seg.duplicates"
+    )
     args = parser.parse_args(argv)
 
     source = get_source(args.source)
     datalist = source.build_datalist(args.root)
+    patient_id = source.patient_id
+    if args.duplicates:
+        same_patient = group_patient_id(load_groups(args.duplicates))
+        patient_id = lambda case_id: same_patient(source.patient_id(case_id))  # noqa: E731
     split = make_split(
         (str(item["id"]) for item in datalist),
         val_fraction=args.val_fraction,
         test_fraction=args.test_fraction,
         seed=args.seed,
-        patient_id=source.patient_id,
+        patient_id=patient_id,
     )
     split = {"source": source.name, **split}
+    if args.duplicates:
+        split["duplicates"] = Path(args.duplicates).as_posix()
     save_split(split, args.out)
     sizes = ", ".join(f"{s} {len(split[s])}" for s in SUBSETS)  # type: ignore[arg-type]
     print(f"Wrote {args.out}: {sizes}")

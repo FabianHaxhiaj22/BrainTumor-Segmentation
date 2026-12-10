@@ -1,14 +1,14 @@
 # M7 step 3: the SegResNet baseline with enhancing tumor (ET) weighted 2:1:1 in the loss.
 # Everything else as segresnet_baseline.yaml (split, seed, patches, schedule); the disk cache
 # and 4 + 2 loader workers only change speed and RAM, not the data the model sees.
-run_name: segresnet_et_weight
+run_name: segresnet_et_weight_v2   # patient-level split
 seed: 42
 deterministic: false   # true = bitwise-repeatable cuDNN kernels, slower
 
 data:
   source: msd           # msd | brats2023
   root: data/raw
-  split: splits/msd_task01.json
+  split: splits/msd_task01_patients.json   # duplicated patients kept in one subset
   patch_size: [128, 128, 128]
   spacing: [1.0, 1.0, 1.0]
   batch_size: 1

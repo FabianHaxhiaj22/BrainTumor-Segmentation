@@ -1,20 +1,22 @@
 # Baseline: SegResNet on MSD Task01, WT/TC/ET as 3 sigmoid channels.
 # Sized for an 8 GB GPU (RTX 3070): 128^3 patches, batch size 1, mixed precision.
 # Override any value on the command line, e.g. --set train.epochs=2 data.max_train_cases=8
-run_name: segresnet_baseline
+# v2: trained on the patient-level split. The first run (segresnet_baseline) used
+# splits/msd_task01.json, which leaks duplicated patients; its numbers are superseded.
+run_name: segresnet_baseline_v2
 seed: 42
 deterministic: false   # true = bitwise-repeatable cuDNN kernels, slower
 
 data:
   source: msd           # msd | brats2023
   root: data/raw
-  split: splits/msd_task01.json
+  split: splits/msd_task01_patients.json   # duplicated patients kept in one subset
   patch_size: [128, 128, 128]
   spacing: [1.0, 1.0, 1.0]
   batch_size: 1
-  num_workers: 8
+  num_workers: 4          # each worker is a process with ~0.75 GB RAM on Windows
   val_num_workers: 2
-  cache_dir: null       # e.g. data/cache: caches preprocessing on disk (~58 MB per case)
+  cache_dir: data/cache  # preprocessed cases on disk (~66 MB each); null = no cache
   max_train_cases: null
   max_val_cases: null
 
