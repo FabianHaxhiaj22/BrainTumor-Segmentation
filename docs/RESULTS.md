@@ -6,7 +6,7 @@ Test results for the first SegResNet baseline (run `segresnet_baseline`, 2026-12
 > [!IMPORTANT]
 > **Superseded: leaky split.** MSD Task01 contains 114 patients twice under different case IDs
 > (same scan, rescaled intensities). My first split was by case ID, so 23 of the 73 test cases
-> had the same patient in the training set (found 2026-12-11 with `brats_seg.duplicates`).
+> had the same patient in the training set (found 2026-12-10 with `brats_seg.duplicates`).
 > Within this test set, those 23 cases averaged mean Dice 0.908 and the other 50 0.817, so the
 > numbers below overstate performance on new patients. The fix is
 > [`splits/msd_task01_patients.json`](../splits/msd_task01_patients.json), which keeps each
