@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -141,6 +142,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text, encoding="utf-8", newline="\n")
+    if hasattr(sys.stdout, "reconfigure"):  # Windows consoles default to cp1252: no ≤
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     print(text)
 
 

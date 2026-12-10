@@ -152,7 +152,19 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
   even in-sample (small-ET change +0.006, 95% CI [−0.000, +0.012] for SegResNet; +0.000 for
   DynUNet), and 5-fold cross-validation inside validation shows them lowering ET Dice
   (−0.020 / −0.017). Small ET needs a training-side change (steps 3–4).
-- [ ] Step 3: region-weighted loss run; step 4 (optional): ET-centred sampling run.
+- [x] Step 3: SegResNet with ET weighted 2:1:1 in the loss
+  ([`configs/segresnet_et_weight.yaml`](../configs/segresnet_et_weight.yaml)), 200 epochs in
+  2.9 h. Best validation mean Dice 0.830 at epoch 140 (baseline 0.828). Validation, paired
+  against the baseline: ET Dice on 0 < ET < 5 mL 0.619 → 0.669, **+0.050 [+0.015, +0.092]**;
+  mean Dice +0.003; WT −0.005 [−0.009, −0.000], TC +0.009. **Meets the decision rule**, also
+  on validation without duplicated patients (+0.038 [+0.003, +0.082], 47 cases). One seed
+  per model, so run-to-run variance is not measured.
+- [ ] Step 4 (optional): ET-centred sampling run.
+- [ ] **Open issue: duplicated patients in MSD Task01.** 114 pairs of cases are the same
+  patient (images identical after normalization, r = 1.000; next-closest pair 0.968), often
+  with slightly different masks: 228 of 484 cases, 370 unique patients. The split is by case,
+  so 23 of 73 test and 23 of 73 validation cases have a twin in training. Test numbers so far
+  are optimistic for those cases. Needs a split by patient group before the final test run.
 - [ ] Step 5: one test evaluation of the frozen candidates; comparison and size tables in
   [RESULTS.md](RESULTS.md).
 
