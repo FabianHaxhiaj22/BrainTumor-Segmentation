@@ -150,7 +150,21 @@ def test_region_dice_grid_matches_direct_masks() -> None:
 
     for i, t in enumerate((0.4, 0.7)):
         for j, m in enumerate((0, 5)):
-            assert grid[i, j] == pytest.approx(dice_score(remove_small(prob > t, m), gt))
+            assert grid[i, j, 0] == pytest.approx(dice_score(remove_small(prob > t, m), gt))
+
+
+def test_et_to_ncr_moves_small_et_into_tc(tmp_path: Path) -> None:
+    probs = np.zeros((3, 10, 10, 10), dtype=np.float32)
+    probs[:2, 2:8, 2:8, 2:8] = 0.9
+    probs[2, 4:6, 4:6, 4:6] = 0.9  # 8 voxels of ET
+    out = PostProcess(et_to_ncr=10).apply(probs)
+    assert not out[2].any() and out[1, 4:6, 4:6, 4:6].all()
+    assert PostProcess(et_to_ncr=8).apply(probs)[2].sum() == 8  # not below the cutoff
+    # the grid sees the same rule: no true ET -> Dice 1 once the 8 voxels are relabelled
+    grid = region_dice_grid(probs[2], np.zeros((10, 10, 10), bool), (0.5,), (0,), (0, 10))
+    assert grid[0, 0].tolist() == [0.0, 1.0]
+    saved = PostProcess(et_to_ncr=10).save(tmp_path / "p.json")
+    assert PostProcess.load(saved).et_to_ncr == 10
 
 
 def _write_probs(folder: Path, n: int = 4) -> None:
@@ -172,6 +186,7 @@ def test_tune_finds_threshold_and_min_size(tmp_path: Path) -> None:
     assert all(m >= 10 for m in chosen.min_size)
     assert report["tuned"]["dice_mean"] == pytest.approx(1.0)
     assert report["default"]["dice_mean"] < 0.1  # 0.42 < 0.5: nothing found by default
+    assert report["cross_validated"]["dice_mean"] == pytest.approx(1.0)
     path = chosen.save(tmp_path / "pp.json", report=report)
     assert PostProcess.load(path) == chosen
     assert "| Mean |" in postprocess.report_markdown(chosen, report)

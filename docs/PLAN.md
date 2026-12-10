@@ -138,8 +138,20 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
   (`data.sampling=labels`, `data.label_ratios`).
 - [x] `brats_seg.compare`: overall table, ET / TC size bins, small-ET detection, paired
   bootstrap 95% intervals.
-- [ ] Step 0: cache + 2-epoch timing test. Step 1: DynUNet, 200 epochs.
-- [ ] Step 2: validation probabilities and post-processing search for both models.
+- [x] Step 0: cache + timing test: 0.18 s/step (0.63 uncached). The first cache was 69 GB
+  because cropped tensors kept their uncropped storage; fixed (27 GB). Training RAM: 8 + 8
+  persistent loader workers (each ~0.75 GB on Windows) left < 4 GB free on 32 GB and the run
+  was stopped; validation now uses 2 non-persistent workers (7 GB for training in total).
+- [x] Step 1: DynUNet, 200 epochs in 4.1 h. Best validation mean Dice 0.817 at epoch 135
+  (WT 0.884, TC 0.804, ET 0.763) vs SegResNet 0.828 (0.889, 0.812, 0.782).
+- [x] Step 2: post-processing searched on validation for both models (thresholds, minimum
+  component size, ET → NCR relabelling below N voxels, nesting). **Not adopted for either
+  model.** Removing small ET only helps the 2 validation cases without ET and always costs
+  small true ET (SegResNet, ET → NCR below 200 voxels: ET Dice on 0 < ET < 5 mL 0.619 →
+  0.542); a lower threshold adds at most +0.006 there. Tuned settings fail the decision rule
+  even in-sample (small-ET change +0.006, 95% CI [−0.000, +0.012] for SegResNet; +0.000 for
+  DynUNet), and 5-fold cross-validation inside validation shows them lowering ET Dice
+  (−0.020 / −0.017). Small ET needs a training-side change (steps 3–4).
 - [ ] Step 3: region-weighted loss run; step 4 (optional): ET-centred sampling run.
 - [ ] Step 5: one test evaluation of the frozen candidates; comparison and size tables in
   [RESULTS.md](RESULTS.md).
