@@ -16,18 +16,30 @@ sequences (FLAIR, T1, T1c, T2), a SegResNet built with PyTorch and MONAI segment
 nested tumor regions used in the BraTS challenge: whole tumor, tumor core and enhancing tumor.
 I trained it from scratch on 338 cases of the Medical Segmentation Decathlon brain tumor set
 (derived from BraTS 2016/2017) on one 8 GB consumer GPU in about 10 hours, and evaluated it
-once on 73 held-out cases. The repository covers the whole workflow: a data pipeline with a
+once on 73 test cases. Those first test numbers are **superseded**: the dataset repeats
+patients under different IDs and my first split did not catch it (see below). Retraining on a
+split by patient is in progress. The repository covers the whole workflow: a data pipeline with a
 [data card](docs/DATA.md), configurable and resumable training, held-out evaluation with a
 failure analysis, a [model card](docs/MODEL_CARD.md), a Gradio demo that runs on a CPU, tests
 on synthetic data only, and CI.
 
-**Test results** (73 held-out cases, never used for training or model selection):
+**Test results, superseded (leaky split).** 73 test cases, never used for training or model
+selection, but 23 of them had a duplicate of the same patient in training:
 
 | Region | Dice mean ± std | Dice median | HD95 median (mm) |
 |---|---|---|---|
 | WT, whole tumor | 0.905 ± 0.068 | 0.919 | 3.5 |
 | TC, tumor core | 0.838 ± 0.139 | 0.880 | 5.4 |
 | ET, enhancing tumor | 0.795 ± 0.224 | 0.881 | 2.2 |
+
+> [!IMPORTANT]
+> MSD Task01 contains 114 patients twice under different case IDs (same scan, rescaled
+> intensities). My first split was by case ID, so 23 of the 73 test cases had the same patient
+> in the training set. Those 23 cases averaged mean Dice 0.908, the other 50 0.817, so this
+> table overstates performance on new patients. Fixed with
+> [`splits/msd_task01_patients.json`](splits/msd_task01_patients.json), which keeps every
+> duplicated pair in one subset; models are being retrained on it, and new test numbers will
+> replace this table.
 
 Dice measures overlap with the expert annotation (1 = perfect); HD95 is the 95th-percentile
 boundary distance. The main weakness is small enhancing regions: ET Dice is 0.54 on the 18 test
@@ -151,8 +163,11 @@ from the official source under its own terms (see [docs/PLAN.md](docs/PLAN.md#ma
 # 1. Download MSD Task01 (~7.6 GB archive, MD5-checked) into data/raw/ (git-ignored)
 uv run --no-sync python -m brats_seg.download
 
-# 2. (Re)create the fixed patient-level split (already committed: splits/msd_task01.json)
-uv run --no-sync python -m brats_seg.split --source msd --seed 42
+# 2. (Re)create the patient-level split (both files are committed). MSD repeats 114 patients
+#    under two case IDs, so find them first and keep each pair in one subset.
+uv run --no-sync python -m brats_seg.duplicates --out splits/msd_task01_duplicates.json
+uv run --no-sync python -m brats_seg.split --source msd --seed 42 \
+    --duplicates splits/msd_task01_duplicates.json --out splits/msd_task01_patients.json
 
 # 3. Save PNG previews with the WT/TC/ET mask overlaid to outputs/previews/
 uv run --no-sync python -m brats_seg.preview --n 4
@@ -169,7 +184,8 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.sources` | Finds the cases of a source (`msd` or `brats2023`) and returns a datalist with the image channels in one canonical order (FLAIR, T1, T1c, T2). |
 | `brats_seg.labels` | Label conventions per source (MSD, BraTS 2023+, BraTS 2017-21) and the mapping to binary WT/TC/ET channels. Unknown label values raise an error. |
 | `brats_seg.transforms` | MONAI pipelines: load, map labels, RAS orientation, resample to 1 mm, crop to the brain, z-score each channel over brain voxels. Training adds a random 128³ patch, flips on all axes and intensity scale/shift. |
-| `brats_seg.split` | Seeded train/val/test split (70/15/15) at patient level, saved as JSON with case IDs only. |
+| `brats_seg.duplicates` | Finds cases that are the same patient under different IDs (image fingerprints, correlation > 0.99). |
+| `brats_seg.split` | Seeded train/val/test split (70/15/15 of the cases) by patient, duplicates kept together, saved as JSON with case IDs only. |
 | `brats_seg.datasets` | Builds train/val/test MONAI datasets from a source and a split file, optionally caching preprocessing on disk. |
 | `brats_seg.preview` | Writes PNG previews (axial, coronal, sagittal) of preprocessed cases with the regions overlaid. |
 | `brats_seg.eda` | Per-case geometry, region volumes, intensity percentiles and sequence coverage, plus the data-card figures. |
@@ -237,8 +253,10 @@ peak GPU memory) and `config.yaml`.
 ## Evaluation
 
 `brats_seg.evaluate` loads `best.pt` (epoch 105, picked on validation) and runs sliding-window
-inference on the **held-out test split, 73 cases**, then scores Dice and HD95 per region and
-case. The results table is at the [top](#brain-tumor-segmentation-on-mri).
+inference on the **test split, 73 cases**, then scores Dice and HD95 per region and case. The
+results table is at the [top](#brain-tumor-segmentation-on-mri). These results come from the
+first, leaky split (23 test cases had their patient in training) and are superseded; the
+points below describe that evaluation.
 
 - Small regions are the main weakness: ET Dice averages 0.54 on the 18 test cases with less
   than 5 mL of enhancing tumor, and 0.89 when it is 15 mL or more.

@@ -27,6 +27,7 @@ def test_model_card_has_metadata_license_and_disclaimer() -> None:
     assert "pipeline_tag: image-segmentation" in card
     assert "Not for clinical use. Not medical advice." in card
     assert "[!WARNING]" not in card  # GitHub-only syntax
+    assert "[!IMPORTANT]" not in card and "Superseded (leaky split)" in card
     for cite in ("Antonelli", "Simpson", "Menze", "Bakas"):
         assert cite in card
     assert "BRATS_171" in card and "python -m brats_seg.hub download" in card

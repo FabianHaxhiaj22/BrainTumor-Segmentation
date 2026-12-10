@@ -1,22 +1,30 @@
 # Results: SegResNet baseline on MSD Task01
 
-Held-out test results for the baseline in [`configs/segresnet_baseline.yaml`](../configs/segresnet_baseline.yaml).
-All numbers come from `python -m brats_seg.evaluate` on 2026-12-09 and can be regenerated
-with the command at the end of this page.
+Test results for the first SegResNet baseline (run `segresnet_baseline`, 2026-12-09).
 **Not for clinical use. Not medical advice.**
+
+> [!IMPORTANT]
+> **Superseded: leaky split.** MSD Task01 contains 114 patients twice under different case IDs
+> (same scan, rescaled intensities). My first split was by case ID, so 23 of the 73 test cases
+> had the same patient in the training set (found 2026-12-11 with `brats_seg.duplicates`).
+> Within this test set, those 23 cases averaged mean Dice 0.908 and the other 50 0.817, so the
+> numbers below overstate performance on new patients. The fix is
+> [`splits/msd_task01_patients.json`](../splits/msd_task01_patients.json), which keeps each
+> duplicated pair in one subset; models are being retrained on it (M7 in [PLAN.md](PLAN.md)).
+> This page is kept as a record of the first evaluation until the new test results replace it.
 
 ## Setup
 
 | | |
 |---|---|
-| Data | MSD Task01_BrainTumour, patient-level split 338 / 73 / 73 (train / val / test), seed 42 ([data card](DATA.md)) |
+| Data | MSD Task01_BrainTumour, split by **case ID** 338 / 73 / 73 (train / val / test), seed 42 ([`splits/msd_task01.json`](../splits/msd_task01.json)). Not patient-level: 23 test and 23 validation cases have the same patient in training |
 | Model | SegResNet, 4.7 M parameters, 4 MRI channels in, 3 sigmoid outputs (WT, TC, ET) |
 | Training | 200 epochs, random 128³ patches, batch size 1, Dice + BCE, AdamW with cosine schedule, mixed precision. 10.3 h on an RTX 3070, peak 3.6 GB GPU memory |
 | Checkpoint | `best.pt` = epoch 105, the epoch with the highest mean **validation** Dice (0.828) |
 | Test inference | whole preprocessed volume (1 mm, cropped to the brain), sliding window 128³, overlap 0.5, Gaussian blending, threshold 0.5 per channel. No test-time augmentation, no post-processing |
-| Test split | 73 cases, used only for this evaluation. It played no part in training or in choosing the checkpoint |
+| Test split | 73 cases, used only for this evaluation and not for choosing the checkpoint; 23 of them duplicate a training patient |
 
-## Test results (n = 73)
+## Test results (n = 73, superseded)
 
 | Region | Dice mean ± std | Dice median | HD95 mean ± std (mm) | HD95 median (mm) |
 |---|---|---|---|---|

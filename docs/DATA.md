@@ -62,15 +62,36 @@ about 146 × 177 × 140, so a 128³ training patch covers most of the brain.
 
 ## Splits
 
-Patient-level, seed 42, 70/15/15, stored in [`splits/msd_task01.json`](../splits/msd_task01.json).
-MSD has one scan per patient.
+**Duplicated patients.** MSD Task01 merges BraTS 2016 and 2017, which share patients: 114
+pairs of cases are the same scan under two case IDs, with rescaled intensities and sometimes a
+slightly different mask (228 of 484 cases, so 370 distinct patients). `brats_seg.duplicates`
+finds them by correlating shrunken, z-scored images: duplicated pairs score r = 1.000, the
+closest other pair 0.968. The groups are in
+[`splits/msd_task01_duplicates.json`](../splits/msd_task01_duplicates.json).
+
+**Current split:** by patient, seed 42, 70/15/15 of the cases, each duplicated pair kept in one
+subset: [`splits/msd_task01_patients.json`](../splits/msd_task01_patients.json).
+
+| Subset | Cases | Patients | Cases without ET | Median WT / TC / ET (mL) |
+|---|---|---|---|---|
+| train | 338 | 253 | 9 | 96.3 / 34.6 / 17.0 |
+| val | 73 | 55 | 1 | 92.7 / 28.3 / 13.1 |
+| test | 73 | 62 | 2 | 82.8 / 22.8 / 8.7 |
+| total | 484 | 370 | 12 | 94.2 / 32.0 / 14.9 |
+
+Duplicated pairs stay in val and test as two cases (their masks differ slightly), so a few
+patients count twice in those metrics.
+
+**First split (superseded):** by case ID, seed 42, 70/15/15,
+[`splits/msd_task01.json`](../splits/msd_task01.json). It was meant to be patient-level, but
+it put 23 val and 23 test cases in a different subset from their duplicate in train. The first
+baseline results in [RESULTS.md](RESULTS.md) used it.
 
 | Subset | Cases | Cases without ET | Median WT / TC / ET (mL) |
 |---|---|---|---|
 | train | 338 | 9 | 98.8 / 32.9 / 14.6 |
 | val | 73 | 2 | 76.8 / 26.2 / 14.9 |
 | test | 73 | 1 | 85.9 / 36.3 / 17.8 |
-| total | 484 | 12 | 94.2 / 32.0 / 14.9 |
 
 ## Tumor-region volumes
 
@@ -117,5 +138,6 @@ as the median over cases [min, max]:
   GLI (about 1250). Final results should come from BraTS GLI if access works out.
 - MSD's label 2 merges necrosis and non-enhancing tumor, so TC is comparable to BraTS TC but
   the sub-labels are not.
-- MSD scans are one timepoint per patient, so patient-level and case-level splits are the same
-  here. The BraTS 2023+ loader groups timepoints by patient.
+- MSD has one timepoint per patient, but 114 patients appear twice under different case IDs
+  (see [Splits](#splits)), so a split by case ID is not patient-level. The BraTS 2023+ loader
+  groups timepoints by patient.

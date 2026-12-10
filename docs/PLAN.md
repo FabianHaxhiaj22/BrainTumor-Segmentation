@@ -27,7 +27,8 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   sequences exist and orders channels like MSD (FLAIR, T1, T1c, T2).
 - [x] Label mapping to WT/TC/ET for MSD, BraTS 2023+ and BraTS 2017-21 (`brats_seg.labels`),
   unit-tested on synthetic arrays.
-- [x] Patient-level train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json`,
+- [x] Train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json` (by case ID; found
+  in M7 to leak duplicated patients, replaced by `splits/msd_task01_patients.json`),
   case IDs only.
 - [x] PNG previews with the mask overlaid: `python -m brats_seg.preview`.
 - [x] Exploratory analysis (`python -m brats_seg.eda`): geometry, region volumes, intensity
@@ -160,11 +161,16 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
   on validation without duplicated patients (+0.038 [+0.003, +0.082], 47 cases). One seed
   per model, so run-to-run variance is not measured.
 - [ ] Step 4 (optional): ET-centred sampling run.
-- [ ] **Open issue: duplicated patients in MSD Task01.** 114 pairs of cases are the same
+- [x] **Duplicated patients in MSD Task01 (found in step 3).** 114 pairs of cases are the same
   patient (images identical after normalization, r = 1.000; next-closest pair 0.968), often
-  with slightly different masks: 228 of 484 cases, 370 unique patients. The split is by case,
-  so 23 of 73 test and 23 of 73 validation cases have a twin in training. Test numbers so far
-  are optimistic for those cases. Needs a split by patient group before the final test run.
+  with slightly different masks: 228 of 484 cases, 370 patients. The first split was by case,
+  so 23 of 73 test and 23 of 73 validation cases had a twin in training; on the old test set
+  those 23 averaged mean Dice 0.908 vs 0.817 for the other 50. Fixed: `brats_seg.duplicates`
+  and `splits/msd_task01_patients.json` (338 / 73 / 73 cases, 253 / 55 / 62 patients, every
+  pair in one subset). Old test numbers in README, RESULTS and the model card are marked
+  superseded.
+- [ ] Retrain on the patient split (`*_v2` runs): SegResNet baseline, SegResNet ET-weighted,
+  DynUNet. Then redo the validation comparison and the decision rule on the new split.
 - [ ] Step 5: one test evaluation of the frozen candidates; comparison and size tables in
   [RESULTS.md](RESULTS.md).
 
