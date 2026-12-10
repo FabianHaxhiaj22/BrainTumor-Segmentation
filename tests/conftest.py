@@ -99,6 +99,7 @@ def tiny_cfg(msd_root: Path, tmp_path: Path) -> list[str]:
         f"data.split={split.as_posix()}",
         "data.patch_size=[16, 16, 16]",
         "data.num_workers=0",
+        "data.val_num_workers=0",
         "model.init_filters=8",
         "train.epochs=2",
         "train.val_every=1",

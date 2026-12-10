@@ -13,6 +13,7 @@ data:
   spacing: [1.0, 1.0, 1.0]
   batch_size: 1
   num_workers: 8
+  val_num_workers: 2
   cache_dir: null       # e.g. data/cache: caches preprocessing on disk (~58 MB per case)
   max_train_cases: null
   max_val_cases: null

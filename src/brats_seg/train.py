@@ -243,14 +243,22 @@ def train(cfg: Config, resume: bool = False) -> dict:
     )
     train_ds = _limit(datasets["train"], cfg.data.max_train_cases)
     val_ds = _limit(datasets["val"], cfg.data.max_val_cases)
+    # Training workers persist across epochs. Validation workers don't: kept alive they would
+    # hold their RAM through every training epoch (8 + 8 persistent workers used ~17 GB).
+    # Whole validation volumes are not pinned: pinned copies of each prefetched volume add up.
     workers = cfg.data.num_workers
-    loader_kw = {"num_workers": workers, "pin_memory": device.type == "cuda"}
-    if workers > 0:
-        loader_kw["persistent_workers"] = True
     train_loader = DataLoader(
-        train_ds, batch_size=cfg.data.batch_size, shuffle=True, drop_last=False, **loader_kw
+        train_ds,
+        batch_size=cfg.data.batch_size,
+        shuffle=True,
+        drop_last=False,
+        num_workers=workers,
+        pin_memory=device.type == "cuda",
+        persistent_workers=workers > 0,
     )
-    val_loader = DataLoader(val_ds, batch_size=1, shuffle=False, **loader_kw)
+    val_loader = DataLoader(
+        val_ds, batch_size=1, shuffle=False, num_workers=cfg.data.val_num_workers
+    )
 
     model = build_model(cfg.model).to(device)
     loss_fn = build_loss(cfg).to(device)

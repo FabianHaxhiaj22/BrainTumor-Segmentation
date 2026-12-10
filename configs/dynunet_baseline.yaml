@@ -12,7 +12,8 @@ data:
   patch_size: [128, 128, 128]
   spacing: [1.0, 1.0, 1.0]
   batch_size: 1
-  num_workers: 8
+  num_workers: 4          # enough with the disk cache; each worker costs ~0.75 GB RAM
+  val_num_workers: 2
   cache_dir: data/cache   # preprocessed cases on disk (~70 MB each), shared with other runs
   sampling: random
   max_train_cases: null

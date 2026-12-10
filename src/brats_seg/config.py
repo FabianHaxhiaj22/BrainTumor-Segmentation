@@ -19,6 +19,9 @@ class DataConfig:
     spacing: list[float] = field(default_factory=lambda: [1.0, 1.0, 1.0])
     batch_size: int = 1
     num_workers: int = 8
+    # Validation loader workers. Each worker is a separate process (~0.75 GB RAM on Windows,
+    # where it re-imports torch), so validation uses few and they exit after each validation.
+    val_num_workers: int = 2
     cache_dir: str | None = None
     # Training patch sampling: "random" (any position) or "labels" (centred on a voxel of a
     # class drawn with `label_ratios` for [background, WT, TC, ET]).
