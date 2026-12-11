@@ -21,7 +21,7 @@ come from [RESULTS.md](RESULTS.md), which has the figures and the per-case analy
 | Checkpoint | `best.pt` of run `segresnet_baseline_v2`: epoch 190 of 200, chosen by the highest mean validation Dice (0.854) |
 | Version / date | v2 (patient-level split), trained and evaluated 11 December 2026; v1 (leaky split, superseded) December 2026 |
 | Code | [`configs/segresnet_baseline.yaml`](../configs/segresnet_baseline.yaml), [`src/brats_seg/`](../src/brats_seg/); MIT license |
-| Weights | Hugging Face model repo [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet), **private for now**; CC BY-SA 4.0 with the data attribution (reasoning in [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means)). Not in the GitHub repository |
+| Weights | Hugging Face model repo [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet), public; CC BY-SA 4.0 with the data attribution (reasoning in [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means)). Not in the GitHub repository |
 
 ## Intended use
 
@@ -148,8 +148,8 @@ ET Dice on that test set was 0.538 for the 18 cases below 5 mL of ET.
 
 Training, evaluation and the demo run from the commands in the [README](../README.md) and
 [RESULTS.md](RESULTS.md#reproduce). To run the demo without training, download the weights
-and two example cases with `python -m brats_seg.hub download` (while the model repo is
-private, this needs a Hugging Face login with access to it). Retraining from scratch takes
+and two example cases with `python -m brats_seg.hub download` (no Hugging Face account
+needed). Retraining from scratch takes
 the MSD Task01 download and about 3 h on an RTX 3070 (with the 27 GB disk cache).
 
 ## Citation and acknowledgement

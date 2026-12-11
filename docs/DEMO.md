@@ -35,7 +35,7 @@ requires a paid plan (PRO) to host a Gradio Space on its basic CPU hardware (det
 
 Without training, from the Hugging Face model repo
 [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet)
-(private for now, so the download needs a Hugging Face login with access to it):
+(public, no Hugging Face account needed):
 
 ```bash
 uv run --no-sync python -m brats_seg.hub download    # weights + 2 example cases -> outputs/hub/

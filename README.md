@@ -91,8 +91,7 @@ uv run --no-sync python -c "import torch; print(torch.cuda.is_available())"
 **With the trained weights (no training, a few minutes).** The weights and two held-out example
 cases are in the Hugging Face model repo
 [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet)
-(CC BY-SA 4.0). The repo is **private for now**, so until it is public the download needs a
-Hugging Face login with access to it.
+(CC BY-SA 4.0). The repo is public, so the download needs no Hugging Face account.
 
 ```bash
 uv run --no-sync python -m brats_seg.hub download          # 45 MB into outputs/hub/ (git-ignored)
@@ -309,8 +308,8 @@ Timing, input limits and the CC BY-SA 4.0 terms for the weights and example case
 - **Measure variance:** 5-fold cross-validation or several seeds, so differences between models
   can be told from noise; then compare against a strong reference such as nnU-Net on the same
   split.
-- **Open up the demo:** make the model repo public (the weights are uploaded, private for now)
-  and host the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
+- **Host the demo:** the weights are public on the Hugging Face Hub; the app itself still runs
+  only locally. Host it on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
 
 ## Tech stack
 

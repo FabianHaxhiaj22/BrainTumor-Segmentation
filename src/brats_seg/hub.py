@@ -6,13 +6,12 @@ Download (enough to run the demo without training)::
     uv run --no-sync python -m brats_seg.app --weights outputs/hub/model.pt \\
         --examples outputs/hub/examples
 
-While the model repo is private, ``download`` needs a Hugging Face login with access to it
-(``hf auth login``).
+The model repo is public, so ``download`` needs no Hugging Face login.
 
 Publish (maintainer)::
 
     uv run --no-sync python -m brats_seg.hub prepare   # builds outputs/hub_upload/, review it
-    uv run --no-sync python -m brats_seg.hub upload    # creates the repo PRIVATE, uploads
+    uv run --no-sync python -m brats_seg.hub upload    # creates the repo PRIVATE if new, uploads
 
 The model repo holds ``model.pt`` (weights only, see :func:`brats_seg.inference.export_weights`),
 two example cases from the test split and a ``README.md`` model card built from
@@ -165,7 +164,10 @@ def prepare_model_repo(
 
 
 def upload(folder: Path, repo_id: str = DEFAULT_REPO_ID, *, private: bool = True) -> str:
-    """Create the model repo (private unless asked otherwise) and upload ``folder``."""
+    """Create the model repo if needed (private unless asked otherwise) and upload ``folder``.
+
+    An existing repo keeps its visibility: ``private`` only applies when the repo is created.
+    """
     from huggingface_hub import HfApi
 
     folder = Path(folder)
@@ -254,7 +256,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Wrote {out} ({size:.0f} MB). Review README.md, then run `upload`.")
     else:
         url = upload(args.folder, args.repo_id, private=not args.public)
-        print(f"Uploaded to {url} ({'public' if args.public else 'private'}).")
+        new = "public" if args.public else "private"
+        print(f"Uploaded to {url}.")
+        print(f"A new repo is created {new}; an existing repo keeps its visibility.")
 
 
 if __name__ == "__main__":
