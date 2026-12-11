@@ -6,6 +6,7 @@ All figures use ``matplotlib.figure.Figure`` without pyplot, so they render head
 from __future__ import annotations
 
 import csv
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -105,17 +106,45 @@ def log_ticks(lo: float, hi: float, max_ticks: int = 6) -> list[float]:
     return ticks[:: max(1, int(np.ceil(len(ticks) / max_ticks)))] or [lo, hi]
 
 
-def plot_dice_vs_volume(rows: list[dict], path: Path, subset: str = "test") -> Path:
+@dataclass(frozen=True)
+class Theme:
+    """Colours of a results figure: the light default for the docs, a dark one for the site."""
+
+    background: str = "white"
+    text: str = TEXT
+    text_2: str = TEXT_2
+    grid: str = GRID
+    regions: dict[str, str] = field(default_factory=lambda: dict(REGION_COLORS))
+    dpi: int = 110
+
+
+LIGHT = Theme()
+# Matches site/assets/style.css (card background, text colours) and the WT/TC/ET overlay colours.
+DARK = Theme(
+    background="#111114",
+    text="#ededf0",
+    text_2="#a1a1aa",
+    grid="#2a2a31",
+    regions=dict(zip(REGIONS, OVERLAY_COLORS, strict=True)),
+    dpi=220,
+)
+
+
+def plot_dice_vs_volume(
+    rows: list[dict], path: Path, subset: str = "test", theme: Theme = LIGHT
+) -> Path:
     """Per-case Dice against ground-truth region volume (log scale), one panel per region."""
-    fig = Figure(figsize=(10, 3.4))
+    t = theme
+    fig = Figure(figsize=(10, 3.4), facecolor=t.background)
     axes = fig.subplots(1, 3, sharey=True)
     for ax, region in zip(axes, REGIONS, strict=True):
         key = region.lower()
         vol = np.array([float(r[f"gt_ml_{key}"]) for r in rows])
         dice = np.array([float(r[f"dice_{key}"]) for r in rows])
         shown = vol > 0
-        ax.scatter(vol[shown], dice[shown], s=22, color=REGION_COLORS[region],
-                   edgecolors="white", linewidths=0.8, zorder=3)  # fmt: skip
+        ax.set_facecolor(t.background)
+        ax.scatter(vol[shown], dice[shown], s=22, color=t.regions[region],
+                   edgecolors=t.background, linewidths=0.8, zorder=3)  # fmt: skip
         ax.set_xscale("log")
         if shown.any():
             ax.xaxis.set_major_locator(FixedLocator(log_ticks(vol[shown].min(), vol[shown].max())))
@@ -124,23 +153,23 @@ def plot_dice_vs_volume(rows: list[dict], path: Path, subset: str = "test") -> P
             ax.tick_params(axis="x", labelsize=7.5)
         ax.set_ylim(-0.03, 1.03)
         med = float(np.median(dice))
-        ax.axhline(med, color=TEXT_2, linewidth=1, linestyle=(0, (3, 2)))
+        ax.axhline(med, color=t.text_2, linewidth=1, linestyle=(0, (3, 2)))
         ax.text(0.02, med, f"median {med:.2f}", transform=ax.get_yaxis_transform(),
-                fontsize=7.5, color=TEXT_2, va="bottom")  # fmt: skip
+                fontsize=7.5, color=t.text_2, va="bottom")  # fmt: skip
         hidden = int((~shown).sum())
         note = f", {hidden} empty case not shown" if hidden == 1 else (
             f", {hidden} empty cases not shown" if hidden else ""
         )  # fmt: skip
-        ax.set_title(f"{REGION_TITLES[region]} ({region}){note}", fontsize=8.5, color=TEXT,
+        ax.set_title(f"{REGION_TITLES[region]} ({region}){note}", fontsize=8.5, color=t.text,
                      loc="left")  # fmt: skip
-        ax.set_xlabel("Ground-truth volume (mL, log scale)", fontsize=8, color=TEXT_2)
-        _style(ax)
-        ax.grid(axis="x", color=GRID, linewidth=0.5)
-    axes[0].set_ylabel("Dice per case", fontsize=8, color=TEXT_2)
+        ax.set_xlabel("Ground-truth volume (mL, log scale)", fontsize=8, color=t.text_2)
+        _style(ax, grid=t.grid, text_2=t.text_2)
+        ax.grid(axis="x", color=t.grid, linewidth=0.5)
+    axes[0].set_ylabel("Dice per case", fontsize=8, color=t.text_2)
     fig.suptitle(f"{subset.capitalize()} split (n = {len(rows)}): Dice vs tumor-region size",
-                 fontsize=10, color=TEXT, x=0.01, ha="left")  # fmt: skip
+                 fontsize=10, color=t.text, x=0.01, ha="left")  # fmt: skip
     fig.tight_layout()
-    return _save(fig, path)
+    return _save(fig, path, dpi=t.dpi, facecolor=t.background)
 
 
 def disagreement_map(gt: np.ndarray, pred: np.ndarray) -> np.ndarray:
@@ -198,8 +227,8 @@ def save_comparison(
     return _save(fig, path, dpi=90)
 
 
-def _save(fig: Figure, path: Path, dpi: int = 110) -> Path:
+def _save(fig: Figure, path: Path, dpi: int = 110, facecolor: str = "white") -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=dpi, facecolor="white")
+    fig.savefig(path, dpi=dpi, facecolor=facecolor)
     return path

@@ -21,6 +21,7 @@ up, the patient's left on the image's left. The images are derived from MSD Task
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import shutil
@@ -31,6 +32,7 @@ import torch
 from PIL import Image
 from scipy import ndimage
 
+from brats_seg import report
 from brats_seg.datasets import build_datasets
 from brats_seg.evaluate import case_metrics, load_checkpoint, predict
 from brats_seg.labels import REGIONS
@@ -52,7 +54,10 @@ DEFAULT_CASES = {
     "BRATS_027": "No enhancing tumor in the reference; the model predicts a little",
 }
 PREVIEW_CASE = "BRATS_131"
-FIGURES = (Path("docs/figures/v2/test_dice_vs_volume.png"),)
+# Saved per-case test scores of the final model; the site figure is redrawn from them in the
+# site's dark theme, without running the model on the test set again.
+PER_CASE = Path("outputs/eval/segresnet_baseline_v2/test/per_case.csv")
+FIGURE_NAME = "test_dice_vs_volume.png"
 MAX_SPRITE_PX = 4096  # stay well inside every browser's canvas and image limits
 ATTRIBUTION = """\
 The images in this folder are derived from the Medical Segmentation Decathlon Task01_BrainTumour
@@ -156,6 +161,13 @@ def preview(image: np.ndarray, pred: np.ndarray, path: Path, quality: int = 80) 
     Image.fromarray(rgb).save(path, "WEBP", quality=quality, method=6)
 
 
+def figures(per_case: Path, img_dir: Path) -> Path:
+    """Redraw the Dice-vs-volume figure from saved per-case scores in the site's dark theme."""
+    with open(per_case, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return report.plot_dice_vs_volume(rows, Path(img_dir) / FIGURE_NAME, "test", report.DARK)
+
+
 def build(
     checkpoint: Path,
     cases: dict[str, str] | None = None,
@@ -200,9 +212,8 @@ def build(
         if case_id == PREVIEW_CASE:
             preview(image, pred, img_dir / "preview.webp")
         print(f"{case_id}: {entry['slices']} slices, mean Dice {entry['metrics']['dice_mean']:.3f}")
-    for figure in FIGURES:
-        if figure.is_file():
-            shutil.copyfile(figure, img_dir / figure.name)
+    if PER_CASE.is_file():
+        figures(PER_CASE, img_dir)
     meta = {
         "model": {"run": cfg.run_name, "epoch": info["epoch"], "split": str(cfg.data.split)},
         "channels": list(CHANNELS),
@@ -228,7 +239,15 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--root", type=Path, default=None, help="data root (default: config)")
     parser.add_argument("--split", type=Path, default=None, help="split file (default: config)")
+    parser.add_argument(
+        "--figures-only",
+        action="store_true",
+        help=f"only redraw the site figure from saved per-case scores ({PER_CASE})",
+    )
     args = parser.parse_args(argv)
+    if args.figures_only:
+        print(f"Wrote {figures(PER_CASE, args.out / 'img')}.")
+        return
     cases = {c: DEFAULT_CASES.get(c, f"Test case {c}") for c in args.cases}
     out = build(args.checkpoint, cases, args.out, root=args.root, split=args.split)
     files = [f for f in out.rglob("*") if f.is_file()]

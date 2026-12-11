@@ -309,6 +309,7 @@ changes on `main`. To rebuild the viewer data (needs the checkpoint and the MSD 
 
 ```bash
 uv run --no-sync python -m brats_seg.site --checkpoint checkpoints/segresnet_baseline_v2/best.pt
+uv run --no-sync python -m brats_seg.site --figures-only   # only redraw the site figure from saved scores
 python -m http.server 8000 --directory site   # preview on http://127.0.0.1:8000
 ```
 
