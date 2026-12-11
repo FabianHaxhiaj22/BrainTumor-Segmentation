@@ -15,42 +15,45 @@ A 3D deep learning model that outlines brain tumors on MRI. Given four co-regist
 sequences (FLAIR, T1, T1c, T2), a SegResNet built with PyTorch and MONAI segments the three
 nested tumor regions used in the BraTS challenge: whole tumor, tumor core and enhancing tumor.
 I trained it from scratch on 338 cases of the Medical Segmentation Decathlon brain tumor set
-(derived from BraTS 2016/2017) on one 8 GB consumer GPU in about 10 hours, and evaluated it
-once on 73 test cases. Those first test numbers are **superseded**: the dataset repeats
-patients under different IDs and my first split did not catch it (see below). Retraining on a
-split by patient is in progress. The repository covers the whole workflow: a data pipeline with a
-[data card](docs/DATA.md), configurable and resumable training, held-out evaluation with a
-failure analysis, a [model card](docs/MODEL_CARD.md), a Gradio demo that runs on a CPU, tests
-on synthetic data only, and CI.
+(derived from BraTS 2016/2017) on one 8 GB consumer GPU in about 3 hours, split by patient,
+and evaluated it once on 73 held-out test cases. A region-weighted SegResNet and a DynUNet
+(an nnU-Net-style 3D U-Net) were trained and tested the same way for comparison. The repository
+covers the whole workflow: a data pipeline with a [data card](docs/DATA.md), configurable and
+resumable training, model selection on validation with a decision rule fixed in advance,
+held-out evaluation with a failure analysis, a [model card](docs/MODEL_CARD.md), a Gradio demo
+that runs on a CPU, tests on synthetic data only, and CI.
 
-**Test results, superseded (leaky split).** 73 test cases, never used for training or model
-selection, but 23 of them had a duplicate of the same patient in training:
+**Test results** (73 cases from 62 patients, none of them in training; used once, after the
+model was chosen on validation):
 
 | Region | Dice mean ± std | Dice median | HD95 median (mm) |
 |---|---|---|---|
-| WT, whole tumor | 0.905 ± 0.068 | 0.919 | 3.5 |
-| TC, tumor core | 0.838 ± 0.139 | 0.880 | 5.4 |
-| ET, enhancing tumor | 0.795 ± 0.224 | 0.881 | 2.2 |
-
-> [!IMPORTANT]
-> MSD Task01 contains 114 patients twice under different case IDs (same scan, rescaled
-> intensities). My first split was by case ID, so 23 of the 73 test cases had the same patient
-> in the training set. Those 23 cases averaged mean Dice 0.908, the other 50 0.817, so this
-> table overstates performance on new patients. Fixed with
-> [`splits/msd_task01_patients.json`](splits/msd_task01_patients.json), which keeps every
-> duplicated pair in one subset; models are being retrained on it, and new test numbers will
-> replace this table.
+| WT, whole tumor | 0.898 ± 0.068 | 0.924 | 4.0 |
+| TC, tumor core | 0.813 ± 0.156 | 0.873 | 5.9 |
+| ET, enhancing tumor | 0.758 ± 0.233 | 0.843 | 2.2 |
 
 Dice measures overlap with the expert annotation (1 = perfect); HD95 is the 95th-percentile
-boundary distance. The main weakness is small enhancing regions: ET Dice is 0.54 on the 18 test
-cases with less than 5 mL of enhancing tumor. Details: **[docs/RESULTS.md](docs/RESULTS.md)**.
+boundary distance. The main weakness is small enhancing regions: ET Dice is 0.63 on the 19 test
+cases with less than 5 mL of enhancing tumor, and the model puts a little false ET into both
+test cases that have none. The DynUNet (mean Dice 0.815) and the region-weighted loss (0.820)
+did not beat the plain SegResNet (0.823). Details: **[docs/RESULTS.md](docs/RESULTS.md)**.
+
+> [!NOTE]
+> **Earlier numbers superseded.** MSD Task01 contains 114 patients twice under different case
+> IDs. My first split was by case ID, so 23 of its 73 test cases had the same patient in
+> training, and its test mean Dice (0.846: WT 0.905, TC 0.838, ET 0.795) was optimistic; the 50
+> cases without a twin averaged 0.817. The split is now by patient
+> ([`splits/msd_task01_patients.json`](splits/msd_task01_patients.json)) and all models were
+> retrained. The first evaluation is kept, marked superseded, at the end of
+> [RESULTS.md](docs/RESULTS.md#superseded-first-evaluation-on-the-leaky-split-2026-12-09).
 
 ![The Gradio demo running locally: the four MRI sequences of test case BRATS_171 are uploaded and segmented on CPU, then the slice slider, the overlay toggle, the T1c sequence and the coronal plane are shown next to the WT, TC and ET volumes in mL](docs/figures/demo.gif)
 
-*The demo running locally on held-out test case BRATS_171 (MRI from the Medical Segmentation
+*The demo running locally on case BRATS_171 (MRI from the Medical Segmentation
 Decathlon Task01 / BraTS, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), see
 [Dataset](#dataset)). The wait is shortened in the GIF; the app reported 13.8 s on CPU.
-How to run it: [Run the demo locally](#run-the-demo-locally).*
+The demo and the published weights still use the first model (leaky split); BRATS_171 was a
+test case for it. How to run it: [Run the demo locally](#run-the-demo-locally).*
 
 | Document | What it covers |
 |---|---|
@@ -98,12 +101,13 @@ uv run --no-sync python -m brats_seg.app --weights outputs/hub/model.pt --exampl
 # then open http://127.0.0.1:7860 (Ctrl+C stops the app)
 ```
 
-**Or train your own** (MSD Task01 download of about 7.6 GB, about 10 h on an RTX 3070):
+**Or train your own** (MSD Task01 download of about 7.6 GB, about 3 h on an RTX 3070 with
+the 27 GB disk cache):
 
 ```bash
 uv run --no-sync python -m brats_seg.download   # MSD Task01 into data/raw/ (git-ignored)
 uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml
-uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline_v2/best.pt
 uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt --examples outputs/space/examples
 ```
 
@@ -239,7 +243,7 @@ Any of them can be overridden on the command line with `--set key.sub=value`.
 # Smoke test: 2 epochs on 16 train / 4 val cases (~1.5 min on an RTX 3070)
 uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml     --set run_name=smoke train.epochs=2 train.val_every=1 data.max_train_cases=16 data.max_val_cases=4
 
-# Full baseline: 200 epochs on all 338 training cases (~13 h on an RTX 3070)
+# Full baseline: 200 epochs on all 338 training cases (~3 h on an RTX 3070 with the disk cache)
 uv run --no-sync python -m brats_seg.train --config configs/segresnet_baseline.yaml
 
 # Resume after an interruption
@@ -252,25 +256,28 @@ peak GPU memory) and `config.yaml`.
 
 ## Evaluation
 
-`brats_seg.evaluate` loads `best.pt` (epoch 105, picked on validation) and runs sliding-window
-inference on the **test split, 73 cases**, then scores Dice and HD95 per region and case. The
-results table is at the [top](#brain-tumor-segmentation-on-mri). These results come from the
-first, leaky split (23 test cases had their patient in training) and are superseded; the
-points below describe that evaluation.
+`brats_seg.evaluate` loads a `best.pt` (picked on validation) and runs sliding-window
+inference on the **test split, 73 cases**, then scores Dice and HD95 per region and case;
+`brats_seg.compare` puts models side by side with size bins and paired bootstrap intervals.
+The final model (SegResNet, epoch 190) was chosen on validation with a decision rule written
+down before the test run; the test split was then evaluated once for all three models. The
+results table is at the [top](#brain-tumor-segmentation-on-mri).
 
-- Small regions are the main weakness: ET Dice averages 0.54 on the 18 test cases with less
-  than 5 mL of enhancing tumor, and 0.89 when it is 15 mL or more.
-- The one test case without enhancing tumor is scored with the BraTS convention (Dice 1 and
-  HD95 0 if the prediction is also empty); the model correctly predicted no ET there.
+- Small regions are the main weakness: ET Dice averages 0.63 on the 19 test cases with less
+  than 5 mL of enhancing tumor, and 0.85 when it is 15 mL or more.
+- Both test cases without enhancing tumor get a little false ET (0.05 and 0.16 mL). Under the
+  BraTS convention each scores ET Dice 0 and HD95 373 mm, which costs 2.7 points of mean ET Dice.
+- No model difference is clear of noise: against the final SegResNet, mean Dice is −0.003
+  [−0.011, +0.005] for the region-weighted loss and −0.008 [−0.020, +0.003] for DynUNet.
 - MSD Task01 is older BraTS 2016/17 data, so these numbers are not comparable with BraTS
   challenge leaderboards.
 
-Full table with HD95 mean ± std, training curves, best / median / worst cases, failure analysis
+Full tables, model selection, training curves, best / median / worst cases, failure analysis
 and limitations: **[docs/RESULTS.md](docs/RESULTS.md)**.
 
 ```bash
-uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline/best.pt \
-    --figures docs/figures
+uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet_baseline_v2/best.pt \
+    --figures docs/figures/v2 --log outputs/runs/segresnet_baseline_v2/log.csv
 ```
 
 ## Demo
@@ -296,16 +303,16 @@ Timing, input limits and the CC BY-SA 4.0 terms for the weights and example case
 - **Train and test on BraTS 2023+ adult glioma data** (about 1250 cases, newer scanners), and
   report the lesion-wise metrics the challenge uses since 2023. The code already maps BraTS
   labels; data access is the open step.
-- **Fix the small-region weakness:** post-processing (remove small islands, enforce
-  ET ⊂ TC ⊂ WT), per-region thresholds tuned on validation, test-time flips, and a
-  region-weighted or boundary-aware loss.
+- **Fix the small-region weakness:** post-processing tuned on validation and an ET-weighted
+  loss did not pass the decision rule; next are ET-centred patch sampling, test-time flips and
+  a better rule for empty ET, which needs more empty-ET cases than validation has (for example
+  cross-validated predictions on the training set).
 - **Measure variance:** 5-fold cross-validation or several seeds, so differences between models
   can be told from noise; then compare against a strong reference such as nnU-Net on the same
   split.
-- **Shorter schedule:** validation Dice stopped improving at about epoch 100, so 100–120 epochs
-  would likely give the same model in half the time.
-- **Open up the demo:** make the model repo public (the weights are uploaded, private for now)
-  and host the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
+- **Update the demo to the final model:** upload the patient-split weights and pick new
+  example cases from its test split, then make the model repo public (private for now) and host
+  the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
 
 ## Tech stack
 

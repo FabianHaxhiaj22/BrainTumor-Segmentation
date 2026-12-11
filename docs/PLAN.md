@@ -169,10 +169,23 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
   and `splits/msd_task01_patients.json` (338 / 73 / 73 cases, 253 / 55 / 62 patients, every
   pair in one subset). Old test numbers in README, RESULTS and the model card are marked
   superseded.
-- [ ] Retrain on the patient split (`*_v2` runs): SegResNet baseline, SegResNet ET-weighted,
-  DynUNet. Then redo the validation comparison and the decision rule on the new split.
-- [ ] Step 5: one test evaluation of the frozen candidates; comparison and size tables in
-  [RESULTS.md](RESULTS.md).
+- [x] Retrain on the patient split (`*_v2` runs): SegResNet baseline, SegResNet ET-weighted,
+  DynUNet. Best validation mean Dice 0.854 (epoch 190), 0.845 (epoch 80), 0.848 (epoch 180).
+  Validation, paired against the SegResNet baseline: ET-weighted ET Dice on 0 < ET < 5 mL
+  0.667 → 0.676, +0.009 [−0.014, +0.035], mean Dice −0.009 [−0.022, +0.001]: **fails the
+  decision rule** (interval includes 0, and mean Dice drops by more than 0.005), so the step-3
+  gain did not hold on the patient split. DynUNet: mean −0.006 [−0.015, +0.003], small ET
+  −0.026 [−0.078, +0.018].
+- [x] **Frozen before the test run (2026-12-11):** the final model is the **SegResNet
+  baseline v2** (`checkpoints/segresnet_baseline_v2/best.pt`, epoch 190): no small-ET variant
+  passed the rule, and among architectures the one with the higher validation mean Dice is
+  kept. All three v2 models are tested once, with no change afterwards.
+- [x] Step 5: one test evaluation of the frozen candidates (2026-12-11); comparison and size
+  tables in [RESULTS.md](RESULTS.md). Final SegResNet: Dice WT 0.898 / TC 0.813 / ET 0.758,
+  mean 0.823 (leaky first split: 0.846). ET-weighted 0.820, DynUNet 0.815; paired differences
+  all within noise. ET < 5 mL: 0.632 (19 cases); both empty-ET test cases get a little false ET.
+- [ ] Update the demo and the Hugging Face model repo to the v2 model; pick new example cases
+  from the patient-split test set (BRATS_171 is now a validation case).
 
 Decision rule, fixed before any test run: a small-ET variant is adopted only if validation ET
 Dice on 0 < ET < 5 mL rises (paired bootstrap 95% interval above 0) and the mean Dice over

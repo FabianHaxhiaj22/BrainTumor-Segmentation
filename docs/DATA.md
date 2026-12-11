@@ -105,8 +105,9 @@ baseline results in [RESULTS.md](RESULTS.md) used it.
 
 - Every case has WT and TC. **12 cases have no enhancing tumor** (BRATS_023–027, 029, 030,
   175–178, 226). For these, ET Dice is 1 if the model also predicts no ET and 0 otherwise
-  (the BraTS convention, `ignore_empty=False`). Two such cases are in val and one is in test,
-  so a single false-positive ET blob moves mean ET Dice by about 1.4 points.
+  (the BraTS convention, `ignore_empty=False`). In the patient-level split one such case is in
+  val and two are in test (first split: two in val, one in test), so a single false-positive ET
+  blob moves mean ET Dice by about 1.4 points.
 - ET and TC are small and right-skewed: the median ET is about 1% of the brain. Small regions
   are where Dice is least stable, so expect ET < TC < WT.
 

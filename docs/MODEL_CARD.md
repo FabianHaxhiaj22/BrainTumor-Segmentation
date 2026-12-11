@@ -18,10 +18,10 @@ come from [RESULTS.md](RESULTS.md), which has the figures and the per-case analy
 | Input | 4 co-registered, skull-stripped MRI sequences in the order FLAIR, T1, T1c, T2, resampled to 1 mm, cropped to the brain and z-scored per sequence over brain voxels |
 | Output | 3 sigmoid channels, thresholded at 0.5: whole tumor (WT), tumor core (TC), enhancing tumor (ET). The regions are nested and predicted independently |
 | Inference | sliding window, 128³ patches, overlap 0.5, Gaussian blending; no test-time augmentation, no post-processing |
-| Checkpoint | `best.pt`: epoch 105 of 200, chosen by the highest mean validation Dice (0.828) |
-| Version / date | baseline, trained and evaluated December 2026 |
+| Checkpoint | `best.pt` of run `segresnet_baseline_v2`: epoch 190 of 200, chosen by the highest mean validation Dice (0.854) |
+| Version / date | v2 (patient-level split), trained and evaluated 11 December 2026; v1 (leaky split, superseded) December 2026 |
 | Code | [`configs/segresnet_baseline.yaml`](../configs/segresnet_baseline.yaml), [`src/brats_seg/`](../src/brats_seg/); MIT license |
-| Weights | Hugging Face model repo [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet), **private for now**; CC BY-SA 4.0 with the data attribution (reasoning in [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means)). Not in the GitHub repository |
+| Weights | Hugging Face model repo [`FabianAimodel/brain-tumor-segresnet`](https://huggingface.co/FabianAimodel/brain-tumor-segresnet), **private for now**, and still holds the superseded v1 weights; CC BY-SA 4.0 with the data attribution (reasoning in [DEMO.md](DEMO.md#license-what-publishing-the-weights-and-an-example-case-means)). Not in the GitHub repository |
 
 ## Intended use
 
@@ -41,14 +41,15 @@ come from [RESULTS.md](RESULTS.md), which has the figures and the per-case analy
   484 labeled cases derived from BraTS 2016/2017: adult gliomas (high- and low-grade), multi-
   institutional, 240×240×155 voxels at 1 mm, skull-stripped and co-registered.
   License [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-- **Split:** by case ID, seed 42, 70 / 15 / 15: **338 train / 73 validation / 73 test**
-  ([`splits/msd_task01.json`](../splits/msd_task01.json), case IDs only). **Not
-  patient-level:** MSD Task01 contains 114 patients twice under different case IDs, and 23
-  test and 23 validation cases have the same patient in training. A split by patient
-  ([`splits/msd_task01_patients.json`](../splits/msd_task01_patients.json)) is used from M7 on.
+- **Split:** by patient, seed 42, 70 / 15 / 15 of the cases: **338 train / 73 validation / 73
+  test** cases (253 / 55 / 62 patients),
+  [`splits/msd_task01_patients.json`](../splits/msd_task01_patients.json), case IDs only. MSD
+  Task01 contains 114 patients twice under different case IDs; each pair is kept in one subset.
+  The v1 model used a split by case ID ([`splits/msd_task01.json`](../splits/msd_task01.json))
+  that put 23 test and 23 validation cases in a different subset from their duplicate.
 - **Labels:** MSD labels 1 edema, 2 non-enhancing tumor and necrosis, 3 enhancing tumor, mapped
   to WT = 1+2+3, TC = 2+3, ET = 3.
-- **Known quirks:** 12 cases have no enhancing tumor (2 in validation, 1 in test); in 7 cases one
+- **Known quirks:** 12 cases have no enhancing tumor (1 in validation, 2 in test); in 7 cases one
   sequence covers less than 90% of the brain; intensity scales vary 4–5× between cases. Details
   in the [data card](DATA.md).
 
@@ -61,21 +62,55 @@ come from [RESULTS.md](RESULTS.md), which has the figures and the per-case analy
 | Sampling | one random 128³ patch per case, batch size 1; random flips on all axes, intensity scale and shift |
 | Schedule | 200 epochs; validation every 5 epochs on whole volumes |
 | Precision | mixed (fp16 autocast with gradient scaling) |
-| Hardware | one RTX 3070 (8 GB): 10.3 h, peak 3.6 GB GPU memory |
+| Hardware | one RTX 3070 (8 GB): 3.1 h with preprocessed cases cached on disk, peak 3.5 GB GPU memory (during validation) |
 | Seed | 42 for Python, NumPy, torch and data loading; one run |
 
-Validation Dice levelled off from about epoch 100 (mean 0.828 at epoch 105, 0.825 at epoch 200).
+Validation mean Dice: 0.837 at epochs 50 and 100, 0.851 at 150, 0.854 at 190 (best), 0.853 at 200.
 
 ## Evaluation
 
-> [!IMPORTANT]
-> **Superseded (leaky split).** 23 of these 73 test cases had a duplicate of the same patient in
-> training. They averaged mean Dice 0.908, the other 50 cases 0.817, so the table overstates
-> performance on new patients. A model trained on the patient-level split will replace it.
+**Test split, 73 cases (62 patients, none in training)**, used once, after training, checkpoint
+selection and the choice between models, all made on validation. Metrics per case, then mean ±
+standard deviation and median over cases. HD95 is the 95th-percentile Hausdorff distance in mm.
 
-**Test split, 73 cases**, used only once, after training and checkpoint selection. Metrics per
-case, then mean ± standard deviation and median over cases. HD95 is the 95th-percentile
-Hausdorff distance in mm.
+| Region | Dice mean ± std | Dice median | HD95 mean ± std (mm) | HD95 median (mm) |
+|---|---|---|---|---|
+| WT (whole tumor) | 0.898 ± 0.068 | 0.924 | 8.6 ± 12.8 | 4.0 |
+| TC (tumor core) | 0.813 ± 0.156 | 0.873 | 7.2 ± 6.0 | 5.9 |
+| ET (enhancing tumor) | 0.758 ± 0.233 | 0.843 | 16.1 ± 60.7 | 2.2 |
+
+- **Empty regions** follow the BraTS convention: if both ground truth and prediction are empty,
+  Dice 1 and HD95 0 mm; if only one is empty, Dice 0 and HD95 373 mm (the image diagonal). Two
+  test cases (BRATS_026, BRATS_027) have no ET; the model predicts 0.05 and 0.16 mL of ET there,
+  so both score ET Dice 0 and 373 mm. Without them, the ET HD95 mean is 6.1 mm and ET Dice over
+  the 71 cases with ET is 0.779.
+- **Uncertainty:** with 73 cases, the standard error of the mean Dice is about 0.008 (WT), 0.018
+  (TC) and 0.027 (ET). Validation mean Dice was 0.854, test 0.823; the test tumors are smaller
+  (median ET 8.7 vs 13.1 mL).
+- **Alternatives tested once on the same cases:** SegResNet with ET weighted 2:1:1 in the loss
+  (mean Dice 0.820) and DynUNet (0.815). Neither difference is clear of noise; neither passed
+  the selection on validation. Details in [RESULTS.md](RESULTS.md#model-comparison-on-the-test-set).
+
+**Performance by tumor size** (the main factor; Spearman correlation of ET Dice with ET volume
+0.54):
+
+| ET volume (ground truth) | Cases | ET Dice mean |
+|---|---|---|
+| < 5 mL (not empty) | 19 | 0.632 |
+| 5–15 mL | 29 | 0.823 |
+| ≥ 15 mL | 23 | 0.846 |
+
+Volumes are not biased overall: the median ratio of predicted to true volume is 1.00 (WT), 1.02
+(TC) and 1.05 (ET). Among the worst cases, small cores are more often over- than
+under-segmented.
+
+### Superseded: first model on the leaky split
+
+> [!IMPORTANT]
+> **Superseded (leaky split).** The first model (epoch 105 of run `segresnet_baseline`, split
+> by case ID) was tested on 73 cases of which 23 had a duplicate of the same patient in
+> training. They averaged mean Dice 0.908, the other 50 cases 0.817, so this table overstates
+> performance on new patients. Kept as a record; the table above replaces it.
 
 | Region | Dice mean ± std | Dice median | HD95 mean ± std (mm) | HD95 median (mm) |
 |---|---|---|---|---|
@@ -83,30 +118,12 @@ Hausdorff distance in mm.
 | TC (tumor core) | 0.838 ± 0.139 | 0.880 | 8.3 ± 8.1 | 5.4 |
 | ET (enhancing tumor) | 0.795 ± 0.224 | 0.881 | 14.2 ± 60.5 | 2.2 |
 
-- **Empty regions** follow the BraTS convention: if both ground truth and prediction are empty,
-  Dice 1 and HD95 0 mm; if only one is empty, Dice 0 and HD95 373 mm (the image diagonal). One
-  test case (BRATS_176) has no ET; the model correctly predicts none.
-- **Two cases dominate the ET HD95 mean:** with 0.006 mL and 0.35 mL of true ET, the model
-  predicts no ET and each scores the 373 mm penalty. Without them, the ET HD95 mean is 4.0 mm.
-- **Uncertainty:** with 73 cases, the standard error of the mean Dice is about 0.008 (WT), 0.016
-  (TC) and 0.026 (ET).
-
-**Performance by tumor size** (the main factor; Spearman correlation of ET Dice with ET volume
-0.65):
-
-| ET volume (ground truth) | Cases | ET Dice mean |
-|---|---|---|
-| < 5 mL | 18 | 0.538 |
-| 5–15 mL | 15 | 0.849 |
-| ≥ 15 mL | 39 | 0.887 |
-
-Volumes are not biased overall: the median ratio of predicted to true volume is 0.97 (WT), 0.96
-(TC) and 0.99 (ET). The worst cases are small tumors, which are under-segmented.
+ET Dice on that test set was 0.538 for the 18 cases below 5 mL of ET.
 
 ## Limitations and risks
 
-- **Small regions are the weak spot.** ET Dice drops to 0.54 below 5 mL, and tiny enhancing
-  regions can be missed entirely. Any use that depends on small lesions would be affected most.
+- **Small regions are the weak spot.** ET Dice drops to 0.63 below 5 mL, and small cores are
+  often over-segmented. Any use that depends on small lesions would be affected most.
 - **Old, narrow data.** BraTS 2016/2017 scans only (via MSD). Not tested on BraTS 2023+, other
   scanners, protocols or sites, or any external data set. MSD has no site or scanner metadata,
   so performance per site is unknown.
@@ -114,8 +131,11 @@ Volumes are not biased overall: the median ratio of predicted to true volume is 
   cannot be checked for performance differences between patient groups.
 - **Strict input assumptions.** Skull-stripped, co-registered, all four sequences, about 1 mm.
   Other inputs give unreliable output without any warning beyond the demo's basic checks.
-- **Leaky split.** Trained and tested on a split by case ID that put 23 duplicated patients in
-  both train and test (see Training data), so the test metrics are optimistic.
+- **False enhancing tumor.** Both test cases without enhancing tumor got a small false ET
+  region (0.05 and 0.16 mL). A use that needs to tell enhancing from non-enhancing tumors
+  would be affected.
+- **Duplicated patients inside val and test.** No test patient is in training, but a few test
+  patients appear as two near-identical cases, which weights them twice.
 - **One split, one seed, one run.** Run-to-run variance is unknown; small differences against
   other models are within noise. Not comparable with BraTS challenge leaderboards (different
   data, hidden test sets and, since 2023, lesion-wise metrics).
@@ -130,7 +150,7 @@ Training, evaluation and the demo run from the commands in the [README](../READM
 [RESULTS.md](RESULTS.md#reproduce). To run the demo without training, download the weights
 and two example cases with `python -m brats_seg.hub download` (while the model repo is
 private, this needs a Hugging Face login with access to it). Retraining from scratch takes
-the MSD Task01 download and about 10 h on an RTX 3070.
+the MSD Task01 download and about 3 h on an RTX 3070 (with the 27 GB disk cache).
 
 ## Citation and acknowledgement
 

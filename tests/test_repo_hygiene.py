@@ -60,6 +60,7 @@ MUST_BE_TRACKED = [
     "docs/figures/demo.gif",
     "docs/MODEL_CARD.md",
     "docs/figures/architecture.png",
+    "docs/figures/v2/test_case_worst.png",
     "src/brats_seg/hub.py",
 ]
 
