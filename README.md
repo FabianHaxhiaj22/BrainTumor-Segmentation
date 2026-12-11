@@ -47,13 +47,12 @@ did not beat the plain SegResNet (0.823). Details: **[docs/RESULTS.md](docs/RESU
 > retrained. The first evaluation is kept, marked superseded, at the end of
 > [RESULTS.md](docs/RESULTS.md#superseded-first-evaluation-on-the-leaky-split-2026-12-09).
 
-![The Gradio demo running locally: the four MRI sequences of test case BRATS_171 are uploaded and segmented on CPU, then the slice slider, the overlay toggle, the T1c sequence and the coronal plane are shown next to the WT, TC and ET volumes in mL](docs/figures/demo.gif)
+![The Gradio demo running locally: the four MRI sequences of test case BRATS_131 are uploaded and segmented on CPU, then the slice slider, the overlay toggle, the T1c sequence and the coronal plane are shown next to the WT, TC and ET volumes in mL](docs/figures/demo.gif)
 
-*The demo running locally on case BRATS_171 (MRI from the Medical Segmentation
+*The demo running locally on held-out test case BRATS_131 (MRI from the Medical Segmentation
 Decathlon Task01 / BraTS, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), see
-[Dataset](#dataset)). The wait is shortened in the GIF; the app reported 13.8 s on CPU.
-The demo and the published weights still use the first model (leaky split); BRATS_171 was a
-test case for it. How to run it: [Run the demo locally](#run-the-demo-locally).*
+[Dataset](#dataset)). The wait is shortened in the GIF; the app reported 13.7 s on CPU.
+How to run it: [Run the demo locally](#run-the-demo-locally).*
 
 | Document | What it covers |
 |---|---|
@@ -310,9 +309,8 @@ Timing, input limits and the CC BY-SA 4.0 terms for the weights and example case
 - **Measure variance:** 5-fold cross-validation or several seeds, so differences between models
   can be told from noise; then compare against a strong reference such as nnU-Net on the same
   split.
-- **Update the demo to the final model:** upload the patient-split weights and pick new
-  example cases from its test split, then make the model repo public (private for now) and host
-  the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
+- **Open up the demo:** make the model repo public (the weights are uploaded, private for now)
+  and host the app, either on a paid Hugging Face Space or in the browser with ONNX Runtime Web.
 
 ## Tech stack
 

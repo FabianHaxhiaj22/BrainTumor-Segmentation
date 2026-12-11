@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from brats_seg import inference
-from brats_seg.app import DISCLAIMER_HTML, DemoApp, build_demo, find_examples
+from brats_seg.app import DISCLAIMER_HTML, TEST_DICE, DemoApp, build_demo, find_examples
 from brats_seg.config import load_config
 from brats_seg.inference import InputError, Segmenter, export_weights, validate_inputs
 from brats_seg.labels import MSD_TASK01
@@ -229,6 +229,15 @@ def test_app_callbacks(weights: Path, examples: Path) -> None:
     assert "Your upload" in out[4]
     with pytest.raises(gr.Error, match="Missing"):
         app.segment_uploads(str(files[0]), None, None, None, "axial", "FLAIR", True)
+
+
+def test_app_test_dice_matches_the_readme() -> None:
+    """The Dice shown in the app and the Space card is the one reported in the README."""
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    table = readme[readme.index("**Test results**") :].split("\n\n")[1]
+    for part in TEST_DICE.split(", "):
+        region, dice = part.split()
+        assert f"| {region}," in table and f"| {dice} ±" in table, part
 
 
 def test_demo_builds_with_disclaimer(weights: Path, examples: Path) -> None:

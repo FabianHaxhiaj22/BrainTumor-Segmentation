@@ -6,7 +6,7 @@ same sliding-window inference as the test evaluation, so the demo reproduces tho
 Export the weights from a training checkpoint first (drops the optimizer state, ~19 MB)::
 
     uv run --no-sync python -m brats_seg.inference export \\
-        --checkpoint checkpoints/segresnet_baseline/best.pt --out outputs/space/model/model.pt
+        --checkpoint checkpoints/segresnet_baseline_v2/best.pt --out outputs/space/model/model.pt
 """
 
 from __future__ import annotations
@@ -175,7 +175,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     exp = sub.add_parser("export", help="training checkpoint -> inference weights")
     exp.add_argument(
-        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline/best.pt")
+        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline_v2/best.pt")
     )
     exp.add_argument("--out", type=Path, default=Path("outputs/space/model/model.pt"))
     seg = sub.add_parser("segment", help="print WT/TC/ET volumes for four NIfTI files")

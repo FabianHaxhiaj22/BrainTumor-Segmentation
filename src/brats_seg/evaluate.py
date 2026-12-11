@@ -3,10 +3,10 @@
 Usage::
 
     uv run --no-sync python -m brats_seg.evaluate \\
-        --checkpoint checkpoints/segresnet_baseline/best.pt --figures docs/figures
+        --checkpoint checkpoints/segresnet_baseline_v2/best.pt --figures docs/figures/v2
     # validation, saving probabilities for brats_seg.postprocess
     uv run --no-sync python -m brats_seg.evaluate --subset val --save-probs \\
-        --checkpoint checkpoints/segresnet_baseline/best.pt
+        --checkpoint checkpoints/segresnet_baseline_v2/best.pt
 
 The test split is never used for training or for picking the checkpoint (``best.pt`` is
 chosen on the validation split), and post-processing is tuned on validation only
@@ -300,7 +300,7 @@ def evaluate(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Dice and HD95 per region on test or val.")
     parser.add_argument(
-        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline/best.pt")
+        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline_v2/best.pt")
     )
     parser.add_argument("--subset", default="test", choices=EVAL_SUBSETS)
     parser.add_argument("--root", type=Path, default=None, help="data root (default: config)")

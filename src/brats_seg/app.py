@@ -32,6 +32,9 @@ from brats_seg.overlay import (
 from brats_seg.sources import CHANNELS
 
 EXAMPLE_FILES = {"FLAIR": "flair", "T1": "t1", "T1c": "t1c", "T2": "t2"}
+# Test results of the shipped model (docs/RESULTS.md): run segresnet_baseline_v2, epoch 190,
+# 73 test cases of the patient-level split. Update together with the weights.
+TEST_DICE = "WT 0.898, TC 0.813, ET 0.758"
 REGION_TEXT = {
     "WT": "Whole tumor (edema + core)",
     "TC": "Tumor core (non-enhancing + enhancing)",
@@ -169,7 +172,7 @@ def build_demo(app: DemoApp) -> gr.Blocks:
         gr.Markdown(
             "A 3D SegResNet predicts three nested tumor regions (whole tumor, tumor core, "
             "enhancing tumor) from four co-registered, skull-stripped MRI sequences, as in "
-            "BraTS. Held-out test Dice: WT 0.905, TC 0.838, ET 0.795 "
+            f"BraTS. Held-out test Dice: {TEST_DICE} "
             f"(checkpoint from epoch {meta.get('epoch', '?')}). Runs on CPU; one case takes "
             "about 20 to 60 s."
         )

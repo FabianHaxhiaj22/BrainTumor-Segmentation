@@ -3,7 +3,7 @@
 Usage::
 
     uv run --no-sync python -m brats_seg.space \\
-        --checkpoint checkpoints/segresnet_baseline/best.pt --cases BRATS_171 BRATS_381
+        --checkpoint checkpoints/segresnet_baseline_v2/best.pt --cases BRATS_131 BRATS_459
 
 Writes ``outputs/space/`` (git-ignored): ``app.py``, ``requirements.txt``, a ``README.md``
 with the Space metadata, license and attribution, a copy of the ``brats_seg`` package, the
@@ -22,7 +22,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from brats_seg.app import EXAMPLE_FILES
+from brats_seg.app import EXAMPLE_FILES, TEST_DICE
 from brats_seg.inference import export_weights
 from brats_seg.sources import CHANNELS, get_source
 
@@ -31,8 +31,8 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 # the CPU wheel index: a CPU basic Space has no GPU, and the CPU wheel is much smaller.
 REQUIREMENTS = ("torch", "monai", "nibabel", "numpy", "pyyaml")
 DEFAULT_CASES = {
-    "BRATS_171": "Test case BRATS_171 (median test Dice)",
-    "BRATS_381": "Test case BRATS_381 (worst test Dice: small tumor)",
+    "BRATS_131": "Test case BRATS_131 (median test Dice)",
+    "BRATS_459": "Test case BRATS_459 (worst test Dice: small tumor)",
 }
 
 APP_PY = '''"""Hugging Face Space entry point. Not for clinical use."""
@@ -65,7 +65,7 @@ short_description: 3D MRI brain tumor segmentation demo. Not for clinical use.
 
 A 3D SegResNet (MONAI, 4.7 M parameters) segments whole tumor (WT), tumor core (TC) and
 enhancing tumor (ET) from four co-registered, skull-stripped MRI sequences (FLAIR, T1, T1c,
-T2). Held-out test results (73 cases): Dice WT 0.905, TC 0.838, ET 0.795. Code, evaluation and
+T2). Held-out test results (73 cases, split by patient): Dice {test_dice}. Code, evaluation and
 limitations: {repo_url}
 
 ## License and attribution
@@ -178,6 +178,7 @@ def prepare_space(
     readme = README_TEMPLATE.format(
         gradio_version=version("gradio"),
         repo_url=repo_url,
+        test_dice=TEST_DICE,
         case_list=", ".join(cases) or "none",
     )
     (out / "README.md").write_text(readme, encoding="utf-8", newline="\n")
@@ -189,7 +190,7 @@ def prepare_space(
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Build the Hugging Face Space folder locally.")
     parser.add_argument(
-        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline/best.pt")
+        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline_v2/best.pt")
     )
     parser.add_argument("--out", type=Path, default=Path("outputs/space"))
     parser.add_argument("--source", default="msd")
