@@ -24,6 +24,8 @@ MUST_BE_IGNORED = [
     "outputs/runs/smoke/log.csv",
     "outputs/eda/case_stats.csv",
     "outputs/eval/segresnet_baseline/per_case.csv",
+    "outputs/eval/segresnet_baseline/val/probs/BRATS_001.npz",
+    "data/cache/msd/0a1b2c.pt",
     "checkpoints/segresnet_baseline/last.pt",
     "outputs/space/model/model.pt",
     "outputs/space/examples/BRATS_171/flair.nii.gz",
@@ -45,6 +47,8 @@ MUST_BE_TRACKED = [
     "src/brats_seg/__init__.py",
     "src/brats_seg/datasets.py",
     "splits/msd_task01.json",
+    "splits/msd_task01_patients.json",
+    "splits/msd_task01_duplicates.json",
     "configs/segresnet_baseline.yaml",
     "docs/DATA.md",
     "docs/figures/region_volumes.png",
@@ -56,6 +60,7 @@ MUST_BE_TRACKED = [
     "docs/figures/demo.gif",
     "docs/MODEL_CARD.md",
     "docs/figures/architecture.png",
+    "docs/figures/v2/test_case_worst.png",
     "src/brats_seg/hub.py",
 ]
 

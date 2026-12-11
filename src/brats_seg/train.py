@@ -1,4 +1,4 @@
-"""Train a 3D segmentation baseline (SegResNet by default) on WT/TC/ET.
+"""Train a 3D segmentation model (SegResNet by default, or DynUNet / UNet) on WT/TC/ET.
 
 Usage::
 
@@ -25,9 +25,9 @@ from pathlib import Path
 import torch
 from monai.data import DataLoader
 from monai.inferers import sliding_window_inference
-from monai.losses import DiceLoss
+from monai.losses import DiceLoss, TverskyLoss
 from monai.metrics import DiceMetric
-from monai.networks.nets import SegResNet, UNet
+from monai.networks.nets import DynUNet, SegResNet, UNet
 from monai.utils import set_determinism
 from torch.utils.data import Subset
 
@@ -60,6 +60,25 @@ def build_model(cfg: ModelConfig) -> torch.nn.Module:
             blocks_down=tuple(cfg.blocks_down),
             blocks_up=tuple(cfg.blocks_up),
         )
+    if cfg.name == "dynunet":
+        # nnU-Net-style 3D U-Net: two 3x3x3 convs per level, instance norm, LeakyReLU; the
+        # first level stays at full resolution, then each level halves it.
+        n = len(cfg.filters)
+        strides = [1] + [2] * (n - 1)
+        return DynUNet(
+            spatial_dims=3,
+            in_channels=in_ch,
+            out_channels=out_ch,
+            kernel_size=[3] * n,
+            strides=strides,
+            upsample_kernel_size=strides[1:],
+            filters=list(cfg.filters),
+            dropout=cfg.dropout or None,
+            norm_name="instance",
+            deep_supervision=cfg.deep_supervision,
+            deep_supr_num=cfg.deep_supr_num,
+            res_block=False,
+        )
     if cfg.name == "unet":
         return UNet(
             spatial_dims=3,
@@ -71,7 +90,7 @@ def build_model(cfg: ModelConfig) -> torch.nn.Module:
             dropout=cfg.dropout,
             norm="instance",
         )
-    raise ValueError(f"Unknown model {cfg.name!r}; use 'segresnet' or 'unet'")
+    raise ValueError(f"Unknown model {cfg.name!r}; use 'segresnet', 'dynunet' or 'unet'")
 
 
 class DiceBCELoss(torch.nn.Module):
@@ -80,23 +99,70 @@ class DiceBCELoss(torch.nn.Module):
     The three regions overlap (ET in TC in WT), so this is three binary problems, not one
     softmax. MONAI's ``DiceCELoss`` can't be used here: for multi-channel input it applies
     softmax cross-entropy across channels even with ``sigmoid=True`` (BCE only for 1 channel).
+
+    ``region_weights`` weight the WT, TC and ET terms (a weighted mean, so ``[1, 1, 1]`` is the
+    plain mean). ``lambda_tversky_et`` adds a Tversky loss on ET alone; with ``beta > 0.5`` it
+    costs more to miss ET voxels than to add false ones.
     """
 
-    def __init__(self, lambda_dice: float = 1.0, lambda_bce: float = 1.0) -> None:
+    def __init__(
+        self,
+        lambda_dice: float = 1.0,
+        lambda_bce: float = 1.0,
+        region_weights: list[float] | None = None,
+        lambda_tversky_et: float = 0.0,
+        tversky_beta: float = 0.7,
+    ) -> None:
         super().__init__()
-        self.dice = DiceLoss(sigmoid=True)
-        self.bce = torch.nn.BCEWithLogitsLoss()
+        weights = torch.tensor(region_weights or [1.0] * len(REGIONS), dtype=torch.float32)
+        if weights.numel() != len(REGIONS) or (weights < 0).any() or weights.sum() <= 0:
+            raise ValueError(f"region_weights needs {len(REGIONS)} weights >= 0, got {weights}")
+        self.register_buffer("weights", weights / weights.sum())
+        self.dice = DiceLoss(sigmoid=True, reduction="none")
+        self.tversky = TverskyLoss(sigmoid=True, alpha=1.0 - tversky_beta, beta=tversky_beta)
         self.lambda_dice, self.lambda_bce = lambda_dice, lambda_bce
+        self.lambda_tversky_et = lambda_tversky_et
 
     def forward(self, logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         target = target.to(logits.dtype)
-        return self.lambda_dice * self.dice(logits, target) + self.lambda_bce * self.bce(
-            logits, target
-        )
+        spatial = tuple(range(2, logits.ndim))
+        dice = self.dice(logits, target).reshape(logits.shape[:2]).mean(0)  # per region
+        bce = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction="none")
+        bce = bce.mean(dim=spatial).mean(0)  # per region
+        w = self.weights.to(logits.dtype)
+        loss = self.lambda_dice * (w * dice).sum() + self.lambda_bce * (w * bce).sum()
+        if self.lambda_tversky_et:
+            et = REGIONS.index("ET")
+            loss = loss + self.lambda_tversky_et * self.tversky(
+                logits[:, et : et + 1], target[:, et : et + 1]
+            )
+        return loss
 
 
 def build_loss(cfg: Config) -> DiceBCELoss:
-    return DiceBCELoss(lambda_dice=cfg.optim.lambda_dice, lambda_bce=cfg.optim.lambda_bce)
+    o = cfg.optim
+    return DiceBCELoss(
+        lambda_dice=o.lambda_dice,
+        lambda_bce=o.lambda_bce,
+        region_weights=list(o.region_weights),
+        lambda_tversky_et=o.lambda_tversky_et,
+        tversky_beta=o.tversky_beta,
+    )
+
+
+def supervised_loss(
+    loss_fn: torch.nn.Module, output: torch.Tensor, target: torch.Tensor
+) -> torch.Tensor:
+    """Loss for a plain output, or for DynUNet's deep-supervision stack ``(B, heads, C, ...)``.
+
+    MONAI resizes every head to full size; head ``i`` gets weight ``0.5**i`` (normalized), as in
+    nnU-Net, so the full-resolution output counts most.
+    """
+    if output.ndim == target.ndim:
+        return loss_fn(output, target)
+    weights = [0.5**i for i in range(output.shape[1])]
+    total = sum(w * loss_fn(output[:, i], target) for i, w in enumerate(weights))
+    return total / sum(weights)
 
 
 def _limit(dataset, n: int | None):
@@ -172,20 +238,30 @@ def train(cfg: Config, resume: bool = False) -> dict:
         patch_size=cfg.data.patch_size,
         spacing=cfg.data.spacing,
         cache_dir=Path(cfg.data.cache_dir) if cfg.data.cache_dir else None,
+        sampling=cfg.data.sampling,
+        label_ratios=cfg.data.label_ratios,
     )
     train_ds = _limit(datasets["train"], cfg.data.max_train_cases)
     val_ds = _limit(datasets["val"], cfg.data.max_val_cases)
+    # Training workers persist across epochs. Validation workers don't: kept alive they would
+    # hold their RAM through every training epoch (8 + 8 persistent workers used ~17 GB).
+    # Whole validation volumes are not pinned: pinned copies of each prefetched volume add up.
     workers = cfg.data.num_workers
-    loader_kw = {"num_workers": workers, "pin_memory": device.type == "cuda"}
-    if workers > 0:
-        loader_kw["persistent_workers"] = True
     train_loader = DataLoader(
-        train_ds, batch_size=cfg.data.batch_size, shuffle=True, drop_last=False, **loader_kw
+        train_ds,
+        batch_size=cfg.data.batch_size,
+        shuffle=True,
+        drop_last=False,
+        num_workers=workers,
+        pin_memory=device.type == "cuda",
+        persistent_workers=workers > 0,
     )
-    val_loader = DataLoader(val_ds, batch_size=1, shuffle=False, **loader_kw)
+    val_loader = DataLoader(
+        val_ds, batch_size=1, shuffle=False, num_workers=cfg.data.val_num_workers
+    )
 
     model = build_model(cfg.model).to(device)
-    loss_fn = build_loss(cfg)
+    loss_fn = build_loss(cfg).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=cfg.optim.lr, weight_decay=cfg.optim.weight_decay
     )
@@ -220,7 +296,7 @@ def train(cfg: Config, resume: bool = False) -> dict:
             label = batch["label"].to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device.type, dtype=torch.float16, enabled=use_amp):
-                loss = loss_fn(model(image), label)
+                loss = supervised_loss(loss_fn, model(image), label)
             scaler.scale(loss).backward()
             if cfg.train.grad_clip:
                 scaler.unscale_(optimizer)

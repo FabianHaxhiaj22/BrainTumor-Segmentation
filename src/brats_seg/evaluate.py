@@ -3,15 +3,21 @@
 Usage::
 
     uv run --no-sync python -m brats_seg.evaluate \\
+        --checkpoint checkpoints/segresnet_baseline/best.pt --figures docs/figures
+    # validation, saving probabilities for brats_seg.postprocess
+    uv run --no-sync python -m brats_seg.evaluate --subset val --save-probs \\
         --checkpoint checkpoints/segresnet_baseline/best.pt
 
 The test split is never used for training or for picking the checkpoint (``best.pt`` is
-chosen on the validation split), so this is the only place it is read.
+chosen on the validation split), and post-processing is tuned on validation only
+(``--save-probs`` refuses the test split), so test numbers stay unbiased.
 
 Outputs:
 
-- ``outputs/eval/<run>/per_case.csv``, ``summary.json`` and ``summary.md`` (git-ignored)
-- ``docs/figures/``: training curves, Dice vs tumor volume, and best / median / worst test
+- ``outputs/eval/<run>/<subset>/`` (``<subset>_post/`` with ``--postprocess``):
+  ``per_case.csv``, ``summary.json`` and ``summary.md``; with ``--save-probs`` also
+  ``probs/<id>.npz`` (git-ignored)
+- with ``--figures DIR``: training curves, Dice vs tumor volume, and best / median / worst
   cases with prediction and ground truth overlaid
 
 Scoring of empty regions (the BraTS convention). Some cases have no enhancing tumor:
@@ -27,6 +33,7 @@ import argparse
 import csv
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +43,7 @@ from monai.metrics import compute_hausdorff_distance
 from brats_seg.config import Config, config_from_dict
 from brats_seg.datasets import build_datasets
 from brats_seg.labels import REGIONS
+from brats_seg.postprocess import PostProcess, save_probs
 from brats_seg.train import build_model, sliding_window_logits
 
 HD95_EMPTY_MM = 373.13  # sqrt(240^2 + 240^2 + 155^2), the BraTS 2021+ value
@@ -156,12 +164,35 @@ def load_checkpoint(path: Path, device: torch.device) -> tuple[torch.nn.Module, 
 
 
 @torch.no_grad()
-def predict(
+def predict_probs(
     model: torch.nn.Module, image: torch.Tensor, cfg: Config, device: torch.device
 ) -> np.ndarray:
-    """(4, *spatial) image -> (3, *spatial) boolean WT/TC/ET masks."""
+    """(4, *spatial) image -> (3, *spatial) float32 sigmoid probabilities for WT/TC/ET."""
     logits = sliding_window_logits(model, image[None], cfg, device)[0]
-    return (torch.sigmoid(logits) > cfg.val.threshold).cpu().numpy()
+    return torch.sigmoid(logits).cpu().numpy()
+
+
+def to_masks(probs: np.ndarray, cfg: Config, post: PostProcess | None = None) -> np.ndarray:
+    """Probabilities -> boolean masks: tuned post-processing, or the plain training threshold."""
+    return post.apply(probs) if post is not None else probs > cfg.val.threshold
+
+
+@torch.no_grad()
+def predict(
+    model: torch.nn.Module,
+    image: torch.Tensor,
+    cfg: Config,
+    device: torch.device,
+    post: PostProcess | None = None,
+) -> np.ndarray:
+    """(4, *spatial) image -> (3, *spatial) boolean WT/TC/ET masks."""
+    return to_masks(predict_probs(model, image, cfg, device), cfg, post)
+
+
+def _post_info(post: PostProcess | None, path: Path | None) -> dict | None:
+    if post is None or path is None:
+        return None
+    return {"file": Path(path).as_posix(), **asdict(post)}
 
 
 def write_csv(rows: list[dict], path: Path) -> None:
@@ -179,18 +210,24 @@ def evaluate(
     root: Path | None = None,
     split: Path | None = None,
     out_dir: Path | None = None,
-    figures_dir: Path | None = Path("docs/figures"),
+    figures_dir: Path | None = None,
     log_path: Path | None = None,
     device: torch.device | None = None,
+    postprocess: Path | None = None,
+    save_probabilities: bool = False,
 ) -> dict:
-    """Run inference on ``subset``, score every case and write the tables and figures."""
+    """Run inference on ``subset``, score every case and write the tables (and figures)."""
     from brats_seg import report  # matplotlib is only needed here
 
     if subset not in EVAL_SUBSETS:
         raise ValueError(f"subset must be one of {EVAL_SUBSETS}, not {subset!r}")
+    if save_probabilities and subset != "val":
+        raise ValueError("Probabilities are saved for tuning, which uses the val split only")
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model, cfg, info = load_checkpoint(Path(checkpoint), device)
-    out_dir = Path(out_dir) if out_dir else Path("outputs/eval") / cfg.run_name
+    post = PostProcess.load(postprocess) if postprocess else None
+    name = f"{subset}_post" if post else subset
+    out_dir = Path(out_dir) if out_dir else Path("outputs/eval") / cfg.run_name / name
     spacing = tuple(float(s) for s in cfg.data.spacing)
 
     dataset = build_datasets(
@@ -200,13 +237,18 @@ def evaluate(
         patch_size=cfg.data.patch_size,
         spacing=spacing,
     )[subset]
-    print(f"{cfg.run_name} epoch {info['epoch']} | {subset}: {len(dataset)} cases | {device}")
+    print(f"{cfg.run_name} epoch {info['epoch']} | {subset}: {len(dataset)} cases | {device}"
+          + (f" | post-processing {postprocess}" if post else ""))  # fmt: skip
 
     rows: list[dict] = []
     for i in range(len(dataset)):
         data = dataset[i]
-        pred = predict(model, data["image"], cfg, device)
-        row = {"id": str(data["id"]), **case_metrics(pred, data["label"].numpy() > 0.5, spacing)}
+        gt = data["label"].numpy() > 0.5
+        probs = predict_probs(model, data["image"], cfg, device)
+        if save_probabilities:
+            save_probs(out_dir / "probs" / f"{data['id']}.npz", probs, gt, spacing)
+        pred = to_masks(probs, cfg, post)
+        row = {"id": str(data["id"]), **case_metrics(pred, gt, spacing)}
         rows.append(row)
         dice = " ".join(f"{r} {row[f'dice_{r.lower()}']:.3f}" for r in REGIONS)
         print(f"[{i + 1}/{len(dataset)}] {row['id']}  Dice {dice}")
@@ -221,6 +263,7 @@ def evaluate(
         "epoch": info["epoch"],
         "val_mean_dice": info["best_dice"],
         "subset": subset,
+        "postprocess": _post_info(post, postprocess),
         "n_cases": len(rows),
         "summary": summary,
         "picked": {k: v["id"] for k, v in picks.items()},
@@ -239,7 +282,7 @@ def evaluate(
         by_id = {str(item["id"]): i for i, item in enumerate(dataset.data)}  # type: ignore[attr-defined]
         for kind, row in picks.items():
             data = dataset[by_id[row["id"]]]
-            pred = predict(model, data["image"], cfg, device)
+            pred = predict(model, data["image"], cfg, device, post)
             report.save_comparison(
                 data["image"].numpy(),
                 data["label"].numpy() > 0.5,
@@ -255,17 +298,22 @@ def evaluate(
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Dice and HD95 per region on the test split.")
+    parser = argparse.ArgumentParser(description="Dice and HD95 per region on test or val.")
     parser.add_argument(
         "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline/best.pt")
     )
     parser.add_argument("--subset", default="test", choices=EVAL_SUBSETS)
     parser.add_argument("--root", type=Path, default=None, help="data root (default: config)")
     parser.add_argument("--split", type=Path, default=None, help="split file (default: config)")
-    parser.add_argument("--out", type=Path, default=None, help="default: outputs/eval/<run>")
-    parser.add_argument("--figures", type=Path, default=Path("docs/figures"))
-    parser.add_argument("--no-figures", action="store_true")
+    parser.add_argument(
+        "--out", type=Path, default=None, help="default: outputs/eval/<run>/<subset>[_post]"
+    )
+    parser.add_argument("--figures", type=Path, default=None, help="write figures here")
     parser.add_argument("--log", type=Path, default=None, help="training log.csv to plot")
+    parser.add_argument("--postprocess", type=Path, default=None, help="postprocess.json (val)")
+    parser.add_argument(
+        "--save-probs", action="store_true", help="save probabilities (val only) for tuning"
+    )
     args = parser.parse_args(argv)
     evaluate(
         args.checkpoint,
@@ -273,8 +321,10 @@ def main(argv: list[str] | None = None) -> None:
         root=args.root,
         split=args.split,
         out_dir=args.out,
-        figures_dir=None if args.no_figures else args.figures,
+        figures_dir=args.figures,
         log_path=args.log,
+        postprocess=args.postprocess,
+        save_probabilities=args.save_probs,
     )
 
 

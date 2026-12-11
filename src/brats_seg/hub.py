@@ -127,7 +127,9 @@ def _absolute_links(markdown: str, base: str = "docs") -> str:
 def model_card(cases: list[str], source: Path = CARD_SOURCE) -> str:
     """The Hub ``README.md``: metadata, then ``docs/MODEL_CARD.md`` with usage and license."""
     text = Path(source).read_text(encoding="utf-8")
-    text = _absolute_links(text).replace("> [!WARNING]\n", "")
+    # GitHub alert markers ("> [!WARNING]") render as plain text on the Hub: drop them.
+    text = re.sub(r"^> \[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\n", "", _absolute_links(text),
+                  flags=re.MULTILINE)  # fmt: skip
     title, _, rest = text.partition("\n")
     usage = USAGE.format(cases=", ".join(cases) or "none", github=GITHUB_URL)
     first_section = rest.index("\n## ")

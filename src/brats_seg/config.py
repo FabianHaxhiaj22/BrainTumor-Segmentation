@@ -14,12 +14,19 @@ import yaml
 class DataConfig:
     source: str = "msd"
     root: str = "data/raw"
-    split: str = "splits/msd_task01.json"
+    split: str = "splits/msd_task01_patients.json"
     patch_size: list[int] = field(default_factory=lambda: [128, 128, 128])
     spacing: list[float] = field(default_factory=lambda: [1.0, 1.0, 1.0])
     batch_size: int = 1
     num_workers: int = 8
+    # Validation loader workers. Each worker is a separate process (~0.75 GB RAM on Windows,
+    # where it re-imports torch), so validation uses few and they exit after each validation.
+    val_num_workers: int = 2
     cache_dir: str | None = None
+    # Training patch sampling: "random" (any position) or "labels" (centred on a voxel of a
+    # class drawn with `label_ratios` for [background, WT, TC, ET]).
+    sampling: str = "random"
+    label_ratios: list[float] = field(default_factory=lambda: [1.0, 1.0, 1.0, 1.0])
     # Limit the number of cases (smoke tests); None = all cases of the subset.
     max_train_cases: int | None = None
     max_val_cases: int | None = None
@@ -27,14 +34,18 @@ class DataConfig:
 
 @dataclass
 class ModelConfig:
-    name: str = "segresnet"  # "segresnet" or "unet"
-    init_filters: int = 16  # SegResNet width; UNet uses `channels`
+    name: str = "segresnet"  # "segresnet", "dynunet" or "unet"
+    init_filters: int = 16  # SegResNet width; UNet uses `channels`, DynUNet `filters`
     dropout: float = 0.2
     blocks_down: list[int] = field(default_factory=lambda: [1, 2, 2, 4])
     blocks_up: list[int] = field(default_factory=lambda: [1, 1, 1])
     channels: list[int] = field(default_factory=lambda: [16, 32, 64, 128, 256])
     strides: list[int] = field(default_factory=lambda: [2, 2, 2, 2])
     num_res_units: int = 2
+    # DynUNet (nnU-Net-style 3D U-Net): channels per level, the first at full resolution.
+    filters: list[int] = field(default_factory=lambda: [32, 64, 128, 256, 320, 320])
+    deep_supervision: bool = False
+    deep_supr_num: int = 2
 
 
 @dataclass
@@ -43,6 +54,11 @@ class OptimConfig:
     weight_decay: float = 1e-5
     lambda_dice: float = 1.0
     lambda_bce: float = 1.0
+    # Weight of each region (WT, TC, ET) in the Dice and BCE terms.
+    region_weights: list[float] = field(default_factory=lambda: [1.0, 1.0, 1.0])
+    # Optional extra Tversky loss on ET only; beta > 0.5 penalizes missed ET voxels more.
+    lambda_tversky_et: float = 0.0
+    tversky_beta: float = 0.7
 
 
 @dataclass

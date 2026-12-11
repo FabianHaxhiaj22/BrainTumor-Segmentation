@@ -16,7 +16,7 @@ requires a paid plan (PRO) to host a Gradio Space on its basic CPU hardware (det
 - **Model:** `best.pt` (epoch 105) exported without the optimizer state (19 MB). Same
   preprocessing and the same sliding-window inference as the test evaluation, so the demo
   reproduces the evaluation exactly: for BRATS_381 it reports WT 14.1, TC 1.3 and ET 0.2 mL,
-  the same predicted volumes as `outputs/eval/segresnet_baseline/per_case.csv`.
+  the same predicted volumes as `outputs/eval/segresnet_baseline/test/per_case.csv`.
 - **Output:** a slice viewer (slider; axial, coronal or sagittal; background sequence; overlay on
   or off) with WT / TC / ET colored as in [RESULTS.md](RESULTS.md), the WT / TC / ET volumes in
   mL, and the time the segmentation took.

@@ -27,7 +27,8 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   sequences exist and orders channels like MSD (FLAIR, T1, T1c, T2).
 - [x] Label mapping to WT/TC/ET for MSD, BraTS 2023+ and BraTS 2017-21 (`brats_seg.labels`),
   unit-tested on synthetic arrays.
-- [x] Patient-level train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json`,
+- [x] Train/val/test split (70/15/15, seed 42) in `splits/msd_task01.json` (by case ID; found
+  in M7 to leak duplicated patients, replaced by `splits/msd_task01_patients.json`),
   case IDs only.
 - [x] PNG previews with the mask overlaid: `python -m brats_seg.preview`.
 - [x] Exploratory analysis (`python -m brats_seg.eda`): geometry, region volumes, intensity
@@ -113,6 +114,82 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   without training.
 - [x] Security check: history scanned for secrets, `.cache/` ignored, Dependabot alerts on.
 - [ ] **Manual:** make the model repo public when ready (Hugging Face → repo → Settings).
+
+### M7: Model improvements (in progress)
+Goal: a second architecture on the same split, and a fix for small enhancing tumor
+(ET < 5 mL, Dice 0.54 on test). Every choice is made on **validation** (73 cases, 20 with
+0 < ET < 5 mL); the test split is evaluated **once**, at the end, for all frozen candidates.
+
+Measured on the RTX 3070 (batch 1, 128³, AMP, model step only): SegResNet 4.7 M params,
+2.6 GiB, 0.13 s; DynUNet 32–320 31.2 M, 2.6 GiB, 0.19 s; UNETR 102.5 M, 3.5 GiB, 0.18 s.
+The baseline's full step took 0.63 s, so training was limited by data loading, not the GPU.
+
+- [x] **Second architecture: DynUNet**, the nnU-Net 3d_fullres-style 3D U-Net
+  ([`configs/dynunet_baseline.yaml`](../configs/dynunet_baseline.yaml)). Same split, patches,
+  loss, optimizer and 200-epoch schedule as the baseline, so only the network changes. Not
+  UNETR: it fits, but a ViT encoder needs far more than 338 cases (or pretraining) and its
+  16³ patch tokens are coarse for small ET. MONAI's `UNet` is not used either: its first
+  layer is strided, so it has no full-resolution features.
+- [x] Disk cache (`data.cache_dir`) keyed by the transform pipeline; training labels stored
+  as uint8 (~70 MB per case).
+- [x] Small-ET options, cheapest first: (A) post-processing tuned on validation
+  (`brats_seg.postprocess`: per-region thresholds, minimum component size, ET ⊂ TC ⊂ WT
+  nesting), no training; (B) region-weighted loss (`optim.region_weights`) and an optional
+  ET Tversky term (`optim.lambda_tversky_et`); (C) ET-centred patch sampling
+  (`data.sampling=labels`, `data.label_ratios`).
+- [x] `brats_seg.compare`: overall table, ET / TC size bins, small-ET detection, paired
+  bootstrap 95% intervals.
+- [x] Step 0: cache + timing test: 0.18 s/step (0.63 uncached). The first cache was 69 GB
+  because cropped tensors kept their uncropped storage; fixed (27 GB). Training RAM: 8 + 8
+  persistent loader workers (each ~0.75 GB on Windows) left < 4 GB free on 32 GB and the run
+  was stopped; validation now uses 2 non-persistent workers (7 GB for training in total).
+- [x] Step 1: DynUNet, 200 epochs in 4.1 h. Best validation mean Dice 0.817 at epoch 135
+  (WT 0.884, TC 0.804, ET 0.763) vs SegResNet 0.828 (0.889, 0.812, 0.782).
+- [x] Step 2: post-processing searched on validation for both models (thresholds, minimum
+  component size, ET → NCR relabelling below N voxels, nesting). **Not adopted for either
+  model.** Removing small ET only helps the 2 validation cases without ET and always costs
+  small true ET (SegResNet, ET → NCR below 200 voxels: ET Dice on 0 < ET < 5 mL 0.619 →
+  0.542); a lower threshold adds at most +0.006 there. Tuned settings fail the decision rule
+  even in-sample (small-ET change +0.006, 95% CI [−0.000, +0.012] for SegResNet; +0.000 for
+  DynUNet), and 5-fold cross-validation inside validation shows them lowering ET Dice
+  (−0.020 / −0.017). Small ET needs a training-side change (steps 3–4).
+- [x] Step 3: SegResNet with ET weighted 2:1:1 in the loss
+  ([`configs/segresnet_et_weight.yaml`](../configs/segresnet_et_weight.yaml)), 200 epochs in
+  2.9 h. Best validation mean Dice 0.830 at epoch 140 (baseline 0.828). Validation, paired
+  against the baseline: ET Dice on 0 < ET < 5 mL 0.619 → 0.669, **+0.050 [+0.015, +0.092]**;
+  mean Dice +0.003; WT −0.005 [−0.009, −0.000], TC +0.009. **Meets the decision rule**, also
+  on validation without duplicated patients (+0.038 [+0.003, +0.082], 47 cases). One seed
+  per model, so run-to-run variance is not measured.
+- [ ] Step 4 (optional): ET-centred sampling run.
+- [x] **Duplicated patients in MSD Task01 (found in step 3).** 114 pairs of cases are the same
+  patient (images identical after normalization, r = 1.000; next-closest pair 0.968), often
+  with slightly different masks: 228 of 484 cases, 370 patients. The first split was by case,
+  so 23 of 73 test and 23 of 73 validation cases had a twin in training; on the old test set
+  those 23 averaged mean Dice 0.908 vs 0.817 for the other 50. Fixed: `brats_seg.duplicates`
+  and `splits/msd_task01_patients.json` (338 / 73 / 73 cases, 253 / 55 / 62 patients, every
+  pair in one subset). Old test numbers in README, RESULTS and the model card are marked
+  superseded.
+- [x] Retrain on the patient split (`*_v2` runs): SegResNet baseline, SegResNet ET-weighted,
+  DynUNet. Best validation mean Dice 0.854 (epoch 190), 0.845 (epoch 80), 0.848 (epoch 180).
+  Validation, paired against the SegResNet baseline: ET-weighted ET Dice on 0 < ET < 5 mL
+  0.667 → 0.676, +0.009 [−0.014, +0.035], mean Dice −0.009 [−0.022, +0.001]: **fails the
+  decision rule** (interval includes 0, and mean Dice drops by more than 0.005), so the step-3
+  gain did not hold on the patient split. DynUNet: mean −0.006 [−0.015, +0.003], small ET
+  −0.026 [−0.078, +0.018].
+- [x] **Frozen before the test run (2026-12-11):** the final model is the **SegResNet
+  baseline v2** (`checkpoints/segresnet_baseline_v2/best.pt`, epoch 190): no small-ET variant
+  passed the rule, and among architectures the one with the higher validation mean Dice is
+  kept. All three v2 models are tested once, with no change afterwards.
+- [x] Step 5: one test evaluation of the frozen candidates (2026-12-11); comparison and size
+  tables in [RESULTS.md](RESULTS.md). Final SegResNet: Dice WT 0.898 / TC 0.813 / ET 0.758,
+  mean 0.823 (leaky first split: 0.846). ET-weighted 0.820, DynUNet 0.815; paired differences
+  all within noise. ET < 5 mL: 0.632 (19 cases); both empty-ET test cases get a little false ET.
+- [ ] Update the demo and the Hugging Face model repo to the v2 model; pick new example cases
+  from the patient-split test set (BRATS_171 is now a validation case).
+
+Decision rule, fixed before any test run: a small-ET variant is adopted only if validation ET
+Dice on 0 < ET < 5 mL rises (paired bootstrap 95% interval above 0) and the mean Dice over
+all regions drops by at most 0.005.
 
 ## Manual steps
 

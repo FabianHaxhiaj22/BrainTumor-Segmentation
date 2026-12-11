@@ -3,7 +3,7 @@
 Usage::
 
     uv run --no-sync python -m brats_seg.eda --source msd --root data/raw \\
-        --split splits/msd_task01.json
+        --split splits/msd_task01_patients.json
 
 Writes ``outputs/eda/case_stats.csv`` and ``outputs/eda/summary.md`` (git-ignored) and two
 figures to ``docs/figures/``. The figures show aggregate statistics only, no patient images.
@@ -224,7 +224,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Exploratory statistics for a data source.")
     parser.add_argument("--source", default="msd")
     parser.add_argument("--root", type=Path, default=Path("data/raw"))
-    parser.add_argument("--split", type=Path, default=Path("splits/msd_task01.json"))
+    parser.add_argument("--split", type=Path, default=Path("splits/msd_task01_patients.json"))
     parser.add_argument("--out", type=Path, default=Path("outputs/eda"))
     parser.add_argument("--figures", type=Path, default=Path("docs/figures"))
     parser.add_argument("--workers", type=int, default=8)
