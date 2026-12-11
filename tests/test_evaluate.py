@@ -167,3 +167,15 @@ def test_evaluate_runs_on_test_split_only(tiny_cfg, tmp_path: Path) -> None:
 def test_cli_refuses_the_training_split(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["--checkpoint", str(tmp_path / "none.pt"), "--subset", "train"])
+
+
+def test_log_ticks_are_few_readable_and_in_range() -> None:
+    from brats_seg.report import log_ticks
+
+    assert log_ticks(12.9, 227.1) == [20.0, 50.0, 100.0, 200.0]  # less than a decade: 1-2-5
+    assert log_ticks(0.023, 80.8) == [0.1, 1.0, 10.0]  # wide range: decades only
+    for lo, hi in ((0.006, 300.0), (1.0, 1.5), (3.0, 7.0)):
+        ticks = log_ticks(lo, hi)
+        assert 1 <= len(ticks) <= 6 and ticks == sorted(ticks)
+    with pytest.raises(ValueError):
+        log_ticks(0.0, 10.0)

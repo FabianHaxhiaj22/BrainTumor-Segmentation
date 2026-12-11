@@ -12,6 +12,7 @@ import numpy as np
 from matplotlib.colors import ListedColormap
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
+from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 
 from brats_seg.eda import GRID, REGION_COLORS, SERIES_COLOR, TEXT, TEXT_2, _style
 from brats_seg.labels import REGIONS
@@ -88,6 +89,22 @@ def plot_training_curves(log_path: Path, path: Path, best_epoch: int | None = No
     return _save(fig, path)
 
 
+def log_ticks(lo: float, hi: float, max_ticks: int = 6) -> list[float]:
+    """Readable ticks for a log axis from ``lo`` to ``hi``: 1-2-5 steps, or decades if too many.
+
+    Matplotlib labels minor ticks (2x10^1, 3x10^1, ...) when the data span less than a decade,
+    and those labels overlap; fixed ticks with plain numbers avoid that.
+    """
+    if not 0 < lo <= hi:
+        raise ValueError(f"need 0 < lo <= hi, got {lo}, {hi}")
+    exponents = range(int(np.floor(np.log10(lo))), int(np.ceil(np.log10(hi))) + 1)
+    for steps in ((1, 2, 5), (1,)):
+        ticks = [m * 10.0**e for e in exponents for m in steps if lo <= m * 10.0**e <= hi]
+        if 2 <= len(ticks) <= max_ticks:
+            return ticks
+    return ticks[:: max(1, int(np.ceil(len(ticks) / max_ticks)))] or [lo, hi]
+
+
 def plot_dice_vs_volume(rows: list[dict], path: Path, subset: str = "test") -> Path:
     """Per-case Dice against ground-truth region volume (log scale), one panel per region."""
     fig = Figure(figsize=(10, 3.4))
@@ -100,6 +117,11 @@ def plot_dice_vs_volume(rows: list[dict], path: Path, subset: str = "test") -> P
         ax.scatter(vol[shown], dice[shown], s=22, color=REGION_COLORS[region],
                    edgecolors="white", linewidths=0.8, zorder=3)  # fmt: skip
         ax.set_xscale("log")
+        if shown.any():
+            ax.xaxis.set_major_locator(FixedLocator(log_ticks(vol[shown].min(), vol[shown].max())))
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+            ax.xaxis.set_minor_formatter(NullFormatter())
+            ax.tick_params(axis="x", labelsize=7.5)
         ax.set_ylim(-0.03, 1.03)
         med = float(np.median(dice))
         ax.axhline(med, color=TEXT_2, linewidth=1, linestyle=(0, (3, 2)))
