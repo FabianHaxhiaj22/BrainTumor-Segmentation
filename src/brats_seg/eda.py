@@ -150,13 +150,13 @@ def summarize(rows: list[dict], split: dict | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _style(ax) -> None:
+def _style(ax, grid: str = GRID, text_2: str = TEXT_2) -> None:
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
-        ax.spines[side].set_color(GRID)
-    ax.tick_params(colors=TEXT_2, labelsize=8)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
+        ax.spines[side].set_color(grid)
+    ax.tick_params(colors=text_2, labelsize=8)
+    ax.grid(axis="y", color=grid, linewidth=0.8)
     ax.set_axisbelow(True)
 
 

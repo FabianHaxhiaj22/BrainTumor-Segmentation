@@ -41,7 +41,7 @@
         <div class="hero-grid">
           <div>
             <span class="kicker">Portfolio project · PyTorch + MONAI</span>
-            <h1>Outlining brain tumors on 3D&nbsp;MRI, <span class="accent">tested&nbsp;honestly</span>.</h1>
+            <h1>Outlining brain tumors on 3D&nbsp;MRI, <span class="accent">evaluated on a <span class="nowrap">leak-free</span> patient&nbsp;split</span>.</h1>
             <p class="lead">A 3D SegResNet that segments whole tumor, tumor core and enhancing tumor, scored once on
               73 cases from patients it never saw.</p>
             <div class="buttons">
@@ -175,23 +175,31 @@
           <h3>Three models, one test run</h3>
           <p>Two other models were trained and tested the same way. Neither difference is clear of noise.</p>
         </div>
-        <div class="card compare" role="list">
-          <div class="compare-row" role="listitem">
-            <span class="name">SegResNet<span class="badge">final</span><small>4.7 M parameters, chosen on validation</small></span>
-            <div class="meter" aria-hidden="true"><span style="width:82.3%"></span></div>
-            <span class="score"><span class="sr-only">mean Dice </span>0.823</span>
+        <div class="card compare">
+          <div role="list" aria-label="Mean test Dice of the three models">
+            <div class="compare-row" role="listitem">
+              <span class="name">SegResNet<span class="badge">final</span><small>4.7 M parameters, chosen on validation</small></span>
+              <div class="meter" aria-hidden="true"><span style="width:76.7%"></span></div>
+              <span class="score"><span class="sr-only">mean Dice </span>0.823</span>
+            </div>
+            <div class="compare-row" role="listitem">
+              <span class="name">SegResNet, ET-weighted<small>enhancing tumor weighted 2:1:1 in the loss</small></span>
+              <div class="meter" aria-hidden="true"><span style="width:66.7%; --c: #6d70c7"></span></div>
+              <span class="score"><span class="sr-only">mean Dice </span>0.820</span>
+            </div>
+            <div class="compare-row" role="listitem">
+              <span class="name">DynUNet<small>an nnU-Net-style 3D U-Net with 31 M parameters</small></span>
+              <div class="meter" aria-hidden="true"><span style="width:50%; --c: #6d70c7"></span></div>
+              <span class="score"><span class="sr-only">mean Dice </span>0.815</span>
+            </div>
           </div>
-          <div class="compare-row" role="listitem">
-            <span class="name">SegResNet, ET-weighted<small>enhancing tumor weighted 2:1:1 in the loss</small></span>
-            <div class="meter" aria-hidden="true"><span style="width:82%; --c: #5d5f99"></span></div>
-            <span class="score"><span class="sr-only">mean Dice </span>0.820</span>
-          </div>
-          <div class="compare-row" role="listitem">
-            <span class="name">DynUNet<small>an nnU-Net-style 3D U-Net with 31 M parameters</small></span>
-            <div class="meter" aria-hidden="true"><span style="width:81.5%; --c: #5d5f99"></span></div>
-            <span class="score"><span class="sr-only">mean Dice </span>0.815</span>
+          <div class="compare-axis" aria-hidden="true">
+            <span class="axis-title">Mean test Dice</span>
+            <div class="axis"><span style="left:0%">0.80</span><span style="left:33.333%">0.81</span><span style="left:66.667%">0.82</span><span style="left:100%">0.83</span></div>
+            <span></span>
           </div>
         </div>
+        <p class="footnote">The bar axis runs from 0.80 to 0.83, zoomed in so the small differences are visible.</p>
 
         <div class="sub-head">
           <h3>Where it fails</h3>
@@ -301,18 +309,32 @@
       <div>
         <a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="22" height="22">Brain tumor segmentation</a>
         <p><strong>Not for clinical use. Not medical advice.</strong></p>
+        <p>Code: MIT. Model weights: CC BY-SA 4.0.<br>By <a href="https://github.com/FabianHaxhiaj22">FabianHaxhiaj22</a>.</p>
       </div>
       <div>
-        <p><strong>Data and license.</strong> MRI images on this site are derived from the
-          <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> Task01_BrainTumour data, which
-          comes from BraTS 2016/2017 and is licensed
-          <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changes: resampled to 1 mm,
-          cropped to the brain, intensity-windowed and cut into slices, with segmentation overlays added. These images
-          are shared under the same license. Cite: M. Antonelli et al., <em>Nature Communications</em> 13, 4128 (2022);
-          A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015;
-          S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017). Neither the dataset creators nor the BraTS
-          organizers endorse this project.</p>
-        <p>Code: MIT. Model weights: CC BY-SA 4.0. By <a href="https://github.com/FabianHaxhiaj22">FabianHaxhiaj22</a>.</p>
+        <h2 class="footer-title">Data and license</h2>
+        <dl class="credits">
+          <dt>Data</dt>
+          <dd>MRI images derived from the <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a>
+            Task01_BrainTumour data, which comes from BraTS 2016/2017.</dd>
+          <dt>License</dt>
+          <dd><a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The derived images on this
+            site are shared under the same license.</dd>
+          <dt>Changes</dt>
+          <dd>Resampled to 1 mm, cropped to the brain, intensity-windowed and cut into slices, with segmentation
+            overlays added.</dd>
+          <dt>Cite</dt>
+          <dd>
+            <ul class="cites">
+              <li>M. Antonelli et al., <em>Nature Communications</em> 13, 4128 (2022)</li>
+              <li>A. L. Simpson et al., arXiv:1902.09063 (2019)</li>
+              <li>B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015</li>
+              <li>S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017)</li>
+            </ul>
+          </dd>
+          <dt>Note</dt>
+          <dd>Neither the dataset creators nor the BraTS organizers endorse this project.</dd>
+        </dl>
       </div>
     </div>
   </footer>

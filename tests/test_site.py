@@ -1,5 +1,6 @@
 """The static project site: sprite sheets on synthetic arrays, and checks of the committed site/."""
 
+import csv
 import json
 import re
 from html.parser import HTMLParser
@@ -10,7 +11,7 @@ import pytest
 from PIL import Image
 
 from brats_seg.overlay import regions_to_overlay, render_slice
-from brats_seg.site import axial_tiles, export_case, grid_columns, outlines, sprite
+from brats_seg.site import axial_tiles, export_case, figures, grid_columns, outlines, sprite
 
 REPO = Path(__file__).resolve().parents[1]
 SITE = REPO / "site"
@@ -84,6 +85,25 @@ def test_export_case_writes_aligned_sheets(tmp_path: Path) -> None:
     for k in range(entry["slices"]):
         np.testing.assert_array_equal(_tile(sheet, k, cols, h, w), expected[k])
     assert 0 <= entry["start"] < entry["slices"]
+
+
+def test_site_figure_is_redrawn_dark_from_saved_scores(tmp_path: Path) -> None:
+    rng = np.random.default_rng(2)
+    rows = []
+    for i in range(12):
+        row = {"case_id": f"CASE_{i}"}
+        for key in ("wt", "tc", "et"):
+            row[f"dice_{key}"] = f"{rng.uniform(0.3, 1.0):.3f}"
+            row[f"gt_ml_{key}"] = f"{rng.uniform(0.0 if key == 'et' else 0.5, 120):.2f}"
+        rows.append(row)
+    csv_path = tmp_path / "per_case.csv"
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    out = figures(csv_path, tmp_path / "img")
+    image = Image.open(out).convert("RGB")
+    assert image.getpixel((2, 2)) == (0x11, 0x11, 0x14)  # the site's card background
 
 
 # --- committed site ----------------------------------------------------------------------
