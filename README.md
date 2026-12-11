@@ -60,6 +60,7 @@ How to run it: [Run the demo locally](#run-the-demo-locally).*
 | [Model card](docs/MODEL_CARD.md) | Model details, intended use, data, training, metrics, limitations |
 | [Data card](docs/DATA.md) | Dataset source, license, labels, split, statistics and quirks |
 | [Demo](docs/DEMO.md) | The Gradio app, CPU timing, input limits, license of weights and examples |
+| [Project website](https://fabianhaxhiaj22.github.io/BrainTumor-Segmentation/) | Landing page and a slice viewer for four held-out test cases (static, GitHub Pages) |
 | [Plan](docs/PLAN.md) | Milestones, decisions and the manual steps (data access, GPU) |
 
 **Author:** [FabianHaxhiaj22](https://github.com/FabianHaxhiaj22) on GitHub · Questions and
@@ -198,6 +199,7 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
 | `brats_seg.inference` | Weight export and single-case segmentation from four NIfTI files, with input checks. |
 | `brats_seg.app` / `brats_seg.space` | The Gradio demo and the script that builds its Hugging Face Space folder. |
+| `brats_seg.site` | Precomputes the project website's case viewer: runs the model on held-out test cases and writes every axial slice, prediction and reference outline as small sprite images to `site/cases/`. |
 | `brats_seg.hub` | Builds, uploads (private by default) and downloads the Hugging Face model repo with the weights and example cases. |
 | `brats_seg.architecture` | Draws the architecture figure from the config and the model. |
 
@@ -295,6 +297,21 @@ To run it yourself, see [Run the demo locally](#run-the-demo-locally).
 Timing, input limits and the CC BY-SA 4.0 terms for the weights and example cases:
 **[docs/DEMO.md](docs/DEMO.md)**.
 
+### Project website
+
+A static site in [`site/`](site/) (https://fabianhaxhiaj22.github.io/BrainTumor-Segmentation/): what the project does, the test results, the
+story of the leaky split, and a viewer for four held-out test cases (BRATS_463 best, BRATS_131
+median, BRATS_459 worst, BRATS_027 without enhancing tumor) with a slice slider, the four MRI
+sequences and the prediction and reference overlays. Nothing runs in the browser except drawing
+precomputed images (3.9 MB in total). The images are derived from MSD Task01 and shared under
+CC BY-SA 4.0. The [Pages workflow](.github/workflows/pages.yml) publishes `site/` when it
+changes on `main`. To rebuild the viewer data (needs the checkpoint and the MSD data):
+
+```bash
+uv run --no-sync python -m brats_seg.site --checkpoint checkpoints/segresnet_baseline_v2/best.pt
+python -m http.server 8000 --directory site   # preview on http://127.0.0.1:8000
+```
+
 
 ## What I'd do next
 
@@ -328,6 +345,8 @@ docs/RESULTS.md     test results, figures, failure analysis and limitations
 docs/MODEL_CARD.md  model card: intended use, data, training, metrics, limitations
 docs/DEMO.md        demo: CPU timing, license for weights/examples, Space setup steps
 docs/figures/       data-card and results figures, demo GIF (test-case slices, CC BY-SA 4.0)
+site/               static project website for GitHub Pages; site/cases/ holds the precomputed
+                    test-case slices (CC BY-SA 4.0)
 data/               local datasets, git-ignored (never committed)
 checkpoints/        model weights, git-ignored (never committed)
 outputs/            previews, EDA tables, training logs and per-case metrics, git-ignored

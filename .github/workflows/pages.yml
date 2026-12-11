@@ -1,0 +1,51 @@
+name: Pages
+
+# Publishes the static project site in site/ to GitHub Pages. The site is plain HTML, CSS, JS and
+# precomputed images (built locally with `python -m brats_seg.site`), so there is no build step.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Check the site before publishing
+        run: |
+          test -f site/index.html && test -f site/viewer.html && test -f site/cases/cases.json
+          grep -q "Not for clinical use" site/index.html
+          grep -q "Not for clinical use" site/viewer.html
+          grep -q "CC BY-SA 4.0" site/index.html
+          size=$(du -sb site | cut -f1)
+          echo "site size: $size bytes"
+          test "$size" -lt 31457280
+
+      - uses: actions/configure-pages@v6.0.0
+
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

@@ -116,6 +116,12 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Model repo made public (2026-12-11), after its history was removed: the repo was deleted
   and recreated with only the v2 weights, the two v2 examples and the card, so the v1 weights
   and old examples are not reachable by an old commit ID.
+- [x] Static project website in `site/` (landing page, v2 results, the leak story, viewer for four
+  held-out test cases with slice slider, sequence switch and prediction / reference overlays),
+  built by `python -m brats_seg.site`, 3.9 MB, deployed by `.github/workflows/pages.yml`.
+- [ ] **Manual:** enable GitHub Pages once (repo → Settings → Pages → Source: GitHub Actions), then
+  run the Pages workflow or merge a change to `site/`. Optionally point the repo's website field at
+  the site instead of RESULTS.md.
 
 ### M7: Model improvements (in progress)
 Goal: a second architecture on the same split, and a fix for small enhancing tumor

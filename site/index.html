@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brain tumor segmentation on MRI (not for clinical use)</title>
+  <meta name="description" content="A 3D SegResNet that segments whole tumor, tumor core and enhancing tumor on multi-modal brain MRI, evaluated on a patient-level split. Portfolio project, not for clinical use.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./">Brain tumor segmentation</a>
+      <nav aria-label="Main">
+        <a href="#results">Results</a>
+        <a href="#leak">The leak</a>
+        <a href="viewer.html">Case viewer</a>
+        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">Code</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="disclaimer" role="note">
+      <strong>Not for clinical use. Not medical advice.</strong>
+      This is a research and portfolio project. It is not a medical device, has not been clinically
+      validated or approved by any regulator, and must not be used to diagnose, treat or make any
+      decision about a patient. If you have a health concern, talk to a qualified clinician.
+    </div>
+
+    <section class="hero">
+      <div>
+        <h1>Outlining brain tumors on MRI with a 3D network</h1>
+        <p class="lead">
+          Given four co-registered MRI sequences (FLAIR, T1, T1c, T2), a SegResNet segments the three
+          nested tumor regions used in the BraTS challenge: whole tumor, tumor core and enhancing
+          tumor. Trained from scratch on one 8 GB consumer GPU in about 3 hours, chosen on
+          validation, and tested once on 73 cases from patients it never saw.
+        </p>
+        <div class="buttons">
+          <a class="button primary" href="viewer.html">Open the case viewer</a>
+          <a class="button" href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">Code on GitHub</a>
+          <a class="button" href="https://huggingface.co/FabianAimodel/brain-tumor-segresnet">Model on Hugging Face</a>
+        </div>
+      </div>
+      <figure>
+        <img src="img/preview.webp" width="274" height="348" alt="Axial FLAIR slice of held-out test case BRATS_131 with the predicted whole tumor in green, tumor core in yellow and enhancing tumor in red">
+        <figcaption>Held-out test case BRATS_131 (median Dice): FLAIR with the model's prediction.
+          <span class="swatch wt"></span>WT <span class="swatch tc"></span>TC <span class="swatch et"></span>ET</figcaption>
+      </figure>
+    </section>
+
+    <h2>What it does</h2>
+    <ul>
+      <li><strong>Input:</strong> four skull-stripped, co-registered MRI sequences at about 1 mm, as in BraTS.</li>
+      <li><strong>Output:</strong> three overlapping masks: <span class="swatch wt"></span>whole tumor (WT, the
+        edema plus the core), <span class="swatch tc"></span>tumor core (TC) and <span class="swatch et"></span>enhancing
+        tumor (ET), with their volumes in mL.</li>
+      <li><strong>Model:</strong> SegResNet (MONAI, 4.7 M parameters), 128³ patches, soft Dice plus binary
+        cross-entropy, 200 epochs with mixed precision. Inference is a sliding window over the whole
+        volume, without test-time augmentation or post-processing.</li>
+      <li><strong>Data:</strong> 484 cases of the Medical Segmentation Decathlon brain tumor set (Task01, derived
+        from BraTS 2016/2017), split by patient into 338 / 73 / 73 cases.</li>
+      <li><strong>Around it:</strong> a data card, resumable training, model selection with a rule fixed before the
+        test run, a failure analysis, a model card, a Gradio demo that runs on a CPU, tests on synthetic data
+        only, and CI.</li>
+    </ul>
+
+    <h2 id="results">Test results</h2>
+    <p>73 held-out test cases from 62 patients, none of them in training. The test set was used once, after
+      the model had been chosen on validation.</p>
+    <div class="cards">
+      <div class="card"><div class="value">0.898</div><div class="label">Whole tumor Dice</div></div>
+      <div class="card"><div class="value">0.813</div><div class="label">Tumor core Dice</div></div>
+      <div class="card"><div class="value">0.758</div><div class="label">Enhancing tumor Dice</div></div>
+      <div class="card"><div class="value">0.823</div><div class="label">Mean Dice over the three regions</div></div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <caption class="sr-only">Test results per region</caption>
+        <thead><tr><th>Region</th><th class="num">Dice mean ± std</th><th class="num">Dice median</th><th class="num">HD95 median (mm)</th></tr></thead>
+        <tbody>
+          <tr><td><span class="swatch wt"></span>WT, whole tumor</td><td class="num">0.898 ± 0.068</td><td class="num">0.924</td><td class="num">4.0</td></tr>
+          <tr><td><span class="swatch tc"></span>TC, tumor core</td><td class="num">0.813 ± 0.156</td><td class="num">0.873</td><td class="num">5.9</td></tr>
+          <tr><td><span class="swatch et"></span>ET, enhancing tumor</td><td class="num">0.758 ± 0.233</td><td class="num">0.843</td><td class="num">2.2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Dice measures overlap with the expert annotation (1 is perfect); HD95 is the 95th-percentile boundary
+      distance. Two other models were trained and tested the same way: a SegResNet with enhancing tumor weighted
+      2:1:1 in the loss (mean Dice 0.820) and a DynUNet, an nnU-Net-style 3D U-Net with 31 M parameters (0.815).
+      Neither difference is clear of noise.</p>
+
+    <h3>Where it fails</h3>
+    <p>Small regions. Enhancing tumor Dice is 0.632 on the 19 test cases with less than 5 mL of it, against 0.846
+      above 15 mL. Both test cases without any enhancing tumor get a small false-positive region (0.05 and
+      0.16 mL), which scores Dice 0 under the BraTS convention.</p>
+    <figure class="wide">
+      <img src="img/test_dice_vs_volume.png" width="1100" height="374" loading="lazy" alt="Scatter plots of per-case test Dice against the reference volume for whole tumor, tumor core and enhancing tumor; Dice falls for small regions">
+      <figcaption>Per-case test Dice against the reference volume of each region.</figcaption>
+    </figure>
+
+    <h2 id="leak">The leak, and how the numbers changed</h2>
+    <p>The first evaluation reported a test mean Dice of <strong>0.846</strong>. It was optimistic.</p>
+    <ul class="timeline">
+      <li><strong>The problem.</strong> MSD Task01 contains 114 patients twice under different case IDs: the same
+        scan with rescaled intensities and slightly different masks. 228 of the 484 cases come from these
+        duplicated patients, so there are 370 patients, not 484.</li>
+      <li><strong>How it leaked.</strong> My first split was by case ID, so 23 of the 73 test cases (and 23 of the 73
+        validation cases) had the same patient in the training set. Those 23 test cases averaged a mean Dice of
+        0.908; the other 50 averaged 0.817.</li>
+      <li><strong>How it was found.</strong> While comparing models on validation, two different case IDs scored
+        identically. A fingerprint of every case (downsampled, normalized images) showed 114 pairs with a
+        correlation of 1.000; the next-closest pair was 0.968.</li>
+      <li><strong>The fix.</strong> A split by patient group that keeps every duplicated pair in one subset
+        (338 / 73 / 73 cases, 253 / 55 / 62 patients). All three models were retrained, compared on validation
+        with a decision rule written down in advance, and tested once.</li>
+      <li><strong>What changed.</strong> The final test mean Dice is <strong>0.823</strong>, close to the 0.817 of the
+        old test cases without a twin. A loss change that had looked like a clear win for small enhancing tumors
+        on the leaky split (+0.050) shrank to noise (+0.009) and was not adopted.</li>
+    </ul>
+
+    <h2>Learn more</h2>
+    <ul>
+      <li><a href="viewer.html">Case viewer</a>: four held-out test cases, every slice, prediction and reference.</li>
+      <li><a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/blob/main/docs/RESULTS.md">Results</a>:
+        full tables, model selection, failure cases and limitations.</li>
+      <li><a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/blob/main/docs/MODEL_CARD.md">Model card</a>:
+        intended use, data, training, metrics and risks.</li>
+      <li><a href="https://huggingface.co/FabianAimodel/brain-tumor-segresnet">Model on Hugging Face</a>: weights
+        and two example cases; the demo runs on a CPU.</li>
+      <li><a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">Source code</a> (MIT).</li>
+    </ul>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <p><strong>Not for clinical use. Not medical advice.</strong></p>
+      <p><strong>Data and license.</strong> MRI images on this site are derived from the
+        <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> Task01_BrainTumour data, which
+        comes from BraTS 2016/2017 and is licensed
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changes: resampled to 1 mm,
+        cropped to the brain, intensity-windowed and cut into slices, with segmentation overlays added. These images
+        are shared under the same license. Cite: M. Antonelli et al., <em>Nature Communications</em> 13, 4128 (2022);
+        A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015;
+        S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017). Neither the dataset creators nor the BraTS
+        organizers endorse this project.</p>
+      <p>Code: MIT. Model weights: CC BY-SA 4.0. By <a href="https://github.com/FabianHaxhiaj22">FabianHaxhiaj22</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Case viewer: brain tumor segmentation (not for clinical use)</title>
+  <meta name="description" content="Browse held-out MRI test cases slice by slice and compare the model's segmentation with the expert reference. Not for clinical use.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./">Brain tumor segmentation</a>
+      <nav aria-label="Main">
+        <a href="./#results">Results</a>
+        <a href="./#leak">The leak</a>
+        <a href="viewer.html" aria-current="page">Case viewer</a>
+        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">Code</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="disclaimer" role="note">
+      <strong>Not for clinical use. Not medical advice.</strong>
+      These are research results on a public dataset. Nothing here may be used to diagnose, treat or make any
+      decision about a patient.
+    </div>
+
+    <h1>Case viewer</h1>
+    <p class="lead">Four held-out test cases, never used for training or for choosing the model. Every axial slice
+      was precomputed with the final model; nothing runs in your browser except drawing the images.</p>
+
+    <div class="viewer">
+      <div>
+        <div class="stage">
+          <span class="side left" aria-hidden="true">L</span>
+          <span class="side right" aria-hidden="true">R</span>
+          <canvas id="canvas" width="414" height="516" role="img" aria-label="MRI slice">Your browser does not support canvas.</canvas>
+          <p class="status" id="status" aria-live="polite">Loading…</p>
+        </div>
+        <p class="note">Axial slices, anterior at the top, the patient's left on the image's left (neurological
+          convention). Scroll over the image or use the arrow keys on the slider to move through the slices.</p>
+      </div>
+
+      <div class="panel">
+        <fieldset>
+          <legend><label for="case">Case</label></legend>
+          <select id="case"></select>
+          <p class="case-title" id="case-title"></p>
+        </fieldset>
+
+        <fieldset>
+          <legend>MRI sequence</legend>
+          <div class="segmented" id="modality"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend><label for="slice">Slice</label></legend>
+          <input type="range" id="slice" min="0" max="0" value="0">
+          <div class="slice-label"><span>inferior</span><span id="slice-number">–</span><span>superior</span></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Overlays</legend>
+          <label><input type="checkbox" id="show-pred" checked> Prediction (filled)</label>
+          <label><input type="checkbox" id="show-gt" checked> Expert reference (outline)</label>
+          <label for="opacity" class="note">Fill opacity</label>
+          <input type="range" id="opacity" min="0" max="100" value="45">
+          <p class="note"><span class="swatch wt"></span>WT whole tumor<br><span class="swatch tc"></span>TC tumor core<br><span class="swatch et"></span>ET enhancing tumor</p>
+        </fieldset>
+
+        <table class="metrics" id="metrics">
+          <caption class="sr-only">Scores of this case</caption>
+          <thead><tr><th>Region</th><th class="num">Dice</th><th class="num">Ref. mL</th><th class="num">Pred. mL</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <p><strong>Not for clinical use. Not medical advice.</strong></p>
+      <p><strong>Data and license.</strong> MRI images derived from the
+        <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> Task01_BrainTumour data (from
+        BraTS 2016/2017), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changes:
+        resampled to 1 mm, cropped to the brain, intensity-windowed and cut into slices, with segmentation overlays
+        added; shared under the same license. Cite: M. Antonelli et al., <em>Nature Communications</em> 13, 4128
+        (2022); A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015;
+        S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017).</p>
+      <p>Code: MIT, on <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">GitHub</a>.
+        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/blob/main/docs/MODEL_CARD.md">Model card</a>.</p>
+    </div>
+  </footer>
+  <script src="assets/viewer.js" defer></script>
+</body>
+</html>

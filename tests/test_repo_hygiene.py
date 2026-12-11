@@ -68,6 +68,10 @@ MUST_BE_TRACKED = [
     "docs/MODEL_CARD.md",
     "docs/figures/architecture.png",
     "docs/figures/v2/test_case_worst.png",
+    "site/index.html",
+    "site/cases/cases.json",
+    "site/cases/BRATS_131/flair.webp",
+    "site/cases/BRATS_131/pred.png",
     "src/brats_seg/hub.py",
 ]
 
@@ -95,7 +99,15 @@ def test_project_files_are_not_ignored(path: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["README.md", "docs/MODEL_CARD.md", "docs/RESULTS.md", "docs/DEMO.md"]
+    "path",
+    [
+        "README.md",
+        "docs/MODEL_CARD.md",
+        "docs/RESULTS.md",
+        "docs/DEMO.md",
+        "site/index.html",
+        "site/viewer.html",
+    ],
 )
 def test_docs_keep_the_disclaimer(path: str) -> None:
     text = (REPO_ROOT / path).read_text(encoding="utf-8")

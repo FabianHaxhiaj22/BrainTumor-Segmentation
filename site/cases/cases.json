@@ -1,0 +1,163 @@
+{
+ "model": {
+  "run": "segresnet_baseline_v2",
+  "epoch": 190,
+  "split": "splits/msd_task01_patients.json"
+ },
+ "channels": [
+  "FLAIR",
+  "T1",
+  "T1c",
+  "T2"
+ ],
+ "regions": [
+  "WT",
+  "TC",
+  "ET"
+ ],
+ "colors": [
+  "#2ca02c",
+  "#ffd92f",
+  "#d62728"
+ ],
+ "orientation": "axial; anterior up; the patient's left on the image's left",
+ "license": "Images derived from MSD Task01_BrainTumour, CC BY-SA 4.0",
+ "cases": [
+  {
+   "id": "BRATS_463",
+   "slices": 132,
+   "tile": {
+    "width": 148,
+    "height": 153
+   },
+   "columns": 12,
+   "start": 83,
+   "files": {
+    "FLAIR": "BRATS_463/flair.webp",
+    "T1": "BRATS_463/t1.webp",
+    "T1c": "BRATS_463/t1c.webp",
+    "T2": "BRATS_463/t2.webp",
+    "pred": "BRATS_463/pred.png",
+    "gt": "BRATS_463/gt.png"
+   },
+   "title": "Best test case by mean Dice: a large, well-enhancing tumor",
+   "metrics": {
+    "dice_wt": 0.9667,
+    "hd95_wt": 1.41,
+    "gt_ml_wt": 107.328,
+    "pred_ml_wt": 104.598,
+    "dice_tc": 0.971,
+    "hd95_tc": 1.41,
+    "gt_ml_tc": 41.675,
+    "pred_ml_tc": 42.534,
+    "dice_et": 0.9397,
+    "hd95_et": 1.0,
+    "gt_ml_et": 34.538,
+    "pred_ml_et": 31.626,
+    "dice_mean": 0.9591
+   }
+  },
+  {
+   "id": "BRATS_131",
+   "slices": 137,
+   "tile": {
+    "width": 137,
+    "height": 174
+   },
+   "columns": 14,
+   "start": 55,
+   "files": {
+    "FLAIR": "BRATS_131/flair.webp",
+    "T1": "BRATS_131/t1.webp",
+    "T1c": "BRATS_131/t1c.webp",
+    "T2": "BRATS_131/t2.webp",
+    "pred": "BRATS_131/pred.png",
+    "gt": "BRATS_131/gt.png"
+   },
+   "title": "Median test case by mean Dice",
+   "metrics": {
+    "dice_wt": 0.9397,
+    "hd95_wt": 3.0,
+    "gt_ml_wt": 173.331,
+    "pred_ml_wt": 180.815,
+    "dice_tc": 0.8624,
+    "hd95_tc": 5.39,
+    "gt_ml_tc": 44.963,
+    "pred_ml_tc": 45.816,
+    "dice_et": 0.7984,
+    "hd95_et": 2.24,
+    "gt_ml_et": 16.984,
+    "pred_ml_et": 22.745,
+    "dice_mean": 0.8668
+   }
+  },
+  {
+   "id": "BRATS_459",
+   "slices": 140,
+   "tile": {
+    "width": 138,
+    "height": 172
+   },
+   "columns": 14,
+   "start": 56,
+   "files": {
+    "FLAIR": "BRATS_459/flair.webp",
+    "T1": "BRATS_459/t1.webp",
+    "T1c": "BRATS_459/t1c.webp",
+    "T2": "BRATS_459/t2.webp",
+    "pred": "BRATS_459/pred.png",
+    "gt": "BRATS_459/gt.png"
+   },
+   "title": "Worst test case by mean Dice: a small tumor",
+   "metrics": {
+    "dice_wt": 0.6516,
+    "hd95_wt": 37.12,
+    "gt_ml_wt": 12.952,
+    "pred_ml_wt": 22.537,
+    "dice_tc": 0.3809,
+    "hd95_tc": 10.27,
+    "gt_ml_tc": 1.241,
+    "pred_ml_tc": 1.915,
+    "dice_et": 0.115,
+    "hd95_et": 9.68,
+    "gt_ml_et": 1.037,
+    "pred_ml_et": 0.911,
+    "dice_mean": 0.3825
+   }
+  },
+  {
+   "id": "BRATS_027",
+   "slices": 138,
+   "tile": {
+    "width": 137,
+    "height": 163
+   },
+   "columns": 13,
+   "start": 95,
+   "files": {
+    "FLAIR": "BRATS_027/flair.webp",
+    "T1": "BRATS_027/t1.webp",
+    "T1c": "BRATS_027/t1c.webp",
+    "T2": "BRATS_027/t2.webp",
+    "pred": "BRATS_027/pred.png",
+    "gt": "BRATS_027/gt.png"
+   },
+   "title": "No enhancing tumor in the reference; the model predicts a little",
+   "metrics": {
+    "dice_wt": 0.941,
+    "hd95_wt": 2.24,
+    "gt_ml_wt": 53.274,
+    "pred_ml_wt": 50.627,
+    "dice_tc": 0.8218,
+    "hd95_tc": 5.39,
+    "gt_ml_tc": 28.736,
+    "pred_ml_tc": 27.891,
+    "dice_et": 0.0,
+    "hd95_et": 373.13,
+    "gt_ml_et": 0.0,
+    "pred_ml_et": 0.158,
+    "dice_mean": 0.5876
+   }
+  }
+ ]
+}
