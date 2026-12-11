@@ -5,50 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Case viewer: brain tumor segmentation (not for clinical use)</title>
   <meta name="description" content="Browse held-out MRI test cases slice by slice and compare the model's segmentation with the expert reference. Not for clinical use.">
+  <meta name="theme-color" content="#0a0a0c">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
+  <script type="module" src="assets/viewer.js"></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
   <header class="site">
     <div class="wrap">
-      <a class="brand" href="./">Brain tumor segmentation</a>
+      <a class="brand" href="./" aria-label="Brain tumor segmentation, home">
+        <img src="assets/favicon.svg" alt="" width="22" height="22"><span class="long">Brain tumor segmentation</span>
+      </a>
       <nav aria-label="Main">
+        <a href="./#overview">Overview</a>
         <a href="./#results">Results</a>
         <a href="./#leak">The leak</a>
-        <a href="viewer.html" aria-current="page">Case viewer</a>
-        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">Code</a>
+        <a href="viewer.html" aria-current="page">Viewer</a>
+        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">GitHub</a>
       </nav>
     </div>
   </header>
 
-  <main class="wrap">
-    <div class="disclaimer" role="note">
-      <strong>Not for clinical use. Not medical advice.</strong>
-      These are research results on a public dataset. Nothing here may be used to diagnose, treat or make any
-      decision about a patient.
+  <main id="main" class="wrap">
+    <div class="page-head">
+      <span class="kicker">Case viewer</span>
+      <h1>Held-out test cases, slice by slice</h1>
+      <p class="lead">Four held-out test cases, never used for training or for choosing the model. Every axial slice
+        was precomputed with the final model; nothing runs in your browser except drawing the images.</p>
+      <div class="notice" role="note">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 2.8 18 17H2L10 2.8Z" stroke-linejoin="round"/><path d="M10 8v4M10 14.4v.1" stroke-linecap="round"/></svg>
+        <p><strong>Not for clinical use. Not medical advice.</strong>
+          These are research results on a public dataset. Nothing here may be used to diagnose, treat or make any
+          decision about a patient.</p>
+      </div>
     </div>
-
-    <h1>Case viewer</h1>
-    <p class="lead">Four held-out test cases, never used for training or for choosing the model. Every axial slice
-      was precomputed with the final model; nothing runs in your browser except drawing the images.</p>
 
     <div class="viewer">
       <div>
-        <div class="stage">
-          <span class="side left" aria-hidden="true">L</span>
-          <span class="side right" aria-hidden="true">R</span>
-          <canvas id="canvas" width="414" height="516" role="img" aria-label="MRI slice">Your browser does not support canvas.</canvas>
+        <div class="stage" id="stage" tabindex="0" aria-label="Image viewer. Arrow keys change the slice." aria-describedby="stage-note">
+          <span class="hud tl" id="hud-case" aria-hidden="true"></span>
+          <span class="hud tr" id="hud-slice" aria-hidden="true"></span>
+          <span class="hud side l" aria-hidden="true">L</span>
+          <span class="hud side r" aria-hidden="true">R</span>
+          <canvas id="canvas" width="548" height="696" role="img" aria-label="MRI slice">Your browser does not support canvas.</canvas>
           <p class="status" id="status" aria-live="polite">Loading…</p>
         </div>
-        <p class="note">Axial slices, anterior at the top, the patient's left on the image's left (neurological
-          convention). Scroll over the image or use the arrow keys on the slider to move through the slices.</p>
+        <p class="stage-note" id="stage-note">Axial slices, anterior at the top, the patient's left on the image's
+          left (neurological convention). Scroll over the image, or focus it and use <kbd>↑</kbd> <kbd>↓</kbd>,
+          to move through the slices.</p>
       </div>
 
-      <div class="panel">
+      <aside class="panel" aria-label="Viewer controls">
         <fieldset>
-          <legend><label for="case">Case</label></legend>
-          <select id="case"></select>
-          <p class="case-title" id="case-title"></p>
+          <legend>Case</legend>
+          <div class="case-list" id="cases"></div>
         </fieldset>
 
         <fieldset>
@@ -56,44 +67,66 @@
           <div class="segmented" id="modality"></div>
         </fieldset>
 
-        <fieldset>
-          <legend><label for="slice">Slice</label></legend>
-          <input type="range" id="slice" min="0" max="0" value="0">
-          <div class="slice-label"><span>inferior</span><span id="slice-number">–</span><span>superior</span></div>
-        </fieldset>
+        <div class="group">
+          <label class="label" for="slice">Slice</label>
+          <div class="slice-row">
+            <button class="icon-btn" id="slice-prev" type="button" aria-label="Previous slice (inferior)">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h8" stroke-linecap="round"/></svg>
+            </button>
+            <input type="range" id="slice" min="0" max="0" value="0">
+            <button class="icon-btn" id="slice-next" type="button" aria-label="Next slice (superior)">
+              <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h8M7 3v8" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="slice-meta"><span>inferior</span><output id="slice-number" for="slice">–</output><span>superior</span></div>
+        </div>
 
         <fieldset>
           <legend>Overlays</legend>
-          <label><input type="checkbox" id="show-pred" checked> Prediction (filled)</label>
-          <label><input type="checkbox" id="show-gt" checked> Expert reference (outline)</label>
-          <label for="opacity" class="note">Fill opacity</label>
-          <input type="range" id="opacity" min="0" max="100" value="45">
-          <p class="note"><span class="swatch wt"></span>WT whole tumor<br><span class="swatch tc"></span>TC tumor core<br><span class="swatch et"></span>ET enhancing tumor</p>
+          <label class="toggle"><span>Prediction<small>model, filled</small></span>
+            <input type="checkbox" class="switch" role="switch" id="show-pred" checked></label>
+          <label class="toggle"><span>Expert reference<small>outline</small></span>
+            <input type="checkbox" class="switch" role="switch" id="show-gt" checked></label>
+          <div class="opacity">
+            <div class="row"><label for="opacity">Fill opacity</label><output id="opacity-value" for="opacity">45%</output></div>
+            <input type="range" id="opacity" min="0" max="100" value="45">
+          </div>
+          <div class="legend">
+            <span><span class="swatch wt" aria-hidden="true"></span>WT whole tumor</span>
+            <span><span class="swatch tc" aria-hidden="true"></span>TC tumor core</span>
+            <span><span class="swatch et" aria-hidden="true"></span>ET enhancing tumor</span>
+          </div>
         </fieldset>
 
-        <table class="metrics" id="metrics">
-          <caption class="sr-only">Scores of this case</caption>
-          <thead><tr><th>Region</th><th class="num">Dice</th><th class="num">Ref. mL</th><th class="num">Pred. mL</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
+        <div class="group">
+          <span class="label" id="metrics-label">Scores of this case</span>
+          <table class="metrics" id="metrics" aria-labelledby="metrics-label">
+            <thead><tr><th scope="col">Region</th><th scope="col" class="num">Dice</th><th scope="col" class="num">Ref. mL</th><th scope="col" class="num">Pred. mL</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </aside>
     </div>
   </main>
 
   <footer class="site">
-    <div class="wrap">
-      <p><strong>Not for clinical use. Not medical advice.</strong></p>
-      <p><strong>Data and license.</strong> MRI images derived from the
-        <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> Task01_BrainTumour data (from
-        BraTS 2016/2017), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changes:
-        resampled to 1 mm, cropped to the brain, intensity-windowed and cut into slices, with segmentation overlays
-        added; shared under the same license. Cite: M. Antonelli et al., <em>Nature Communications</em> 13, 4128
-        (2022); A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015;
-        S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017).</p>
-      <p>Code: MIT, on <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">GitHub</a>.
-        <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/blob/main/docs/MODEL_CARD.md">Model card</a>.</p>
+    <div class="wrap grid">
+      <div>
+        <a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="22" height="22">Brain tumor segmentation</a>
+        <p><strong>Not for clinical use. Not medical advice.</strong></p>
+      </div>
+      <div>
+        <p><strong>Data and license.</strong> MRI images derived from the
+          <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> Task01_BrainTumour data (from
+          BraTS 2016/2017), <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Changes:
+          resampled to 1 mm, cropped to the brain, intensity-windowed and cut into slices, with segmentation overlays
+          added; shared under the same license. Cite: M. Antonelli et al., <em>Nature Communications</em> 13, 4128
+          (2022); A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015;
+          S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017).</p>
+        <p>Code: MIT, on <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">GitHub</a>.
+          <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation/blob/main/docs/MODEL_CARD.md">Model card</a>.</p>
+      </div>
     </div>
   </footer>
-  <script src="assets/viewer.js" defer></script>
 </body>
 </html>

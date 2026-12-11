@@ -119,9 +119,11 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] Static project website in `site/` (landing page, v2 results, the leak story, viewer for four
   held-out test cases with slice slider, sequence switch and prediction / reference overlays),
   built by `python -m brats_seg.site`, 3.9 MB, deployed by `.github/workflows/pages.yml`.
-- [ ] **Manual:** enable GitHub Pages once (repo → Settings → Pages → Source: GitHub Actions), then
-  run the Pages workflow or merge a change to `site/`. Optionally point the repo's website field at
-  the site instead of RESULTS.md.
+- [x] GitHub Pages enabled (Source: GitHub Actions); the site is live at
+  https://fabianhaxhiaj22.github.io/BrainTumor-Segmentation/ and is the repo's website.
+- [x] Site redesign: dark theme with one accent, stat cards, the leak as a callout, a live slice
+  preview in the hero, viewer controls in a side panel (stacked on mobile), checked for contrast,
+  focus states and alt text.
 
 ### M7: Model improvements (in progress)
 Goal: a second architecture on the same split, and a fix for small enhancing tumor

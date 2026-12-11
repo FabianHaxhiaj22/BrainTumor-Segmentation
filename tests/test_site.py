@@ -1,6 +1,8 @@
 """The static project site: sprite sheets on synthetic arrays, and checks of the committed site/."""
 
 import json
+import re
+from html.parser import HTMLParser
 from pathlib import Path
 
 import numpy as np
@@ -109,3 +111,75 @@ def test_site_pages_carry_disclaimer_and_credit(page: str) -> None:
     html = (SITE / page).read_text(encoding="utf-8")
     assert "Not for clinical use" in html and "Not medical advice" in html
     assert "CC BY-SA 4.0" in html and "Medical Segmentation Decathlon" in html
+
+
+REPO_URL = "https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation"
+HF_URL = "https://huggingface.co/FabianAimodel/brain-tumor-segresnet"
+
+
+class _Page(HTMLParser):
+    """Collects what the page links to, what it loads and the alt text of its images."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[str] = []
+        self.loads: list[str] = []  # scripts, stylesheets, icons and images
+        self.images: list[dict] = []
+        self.ids: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "a" and "href" in a:
+            self.links.append(a["href"])
+        elif tag == "link" and "href" in a:
+            self.loads.append(a["href"])
+        elif tag in ("script", "img") and "src" in a:
+            self.loads.append(a["src"])
+        if tag == "img":
+            self.images.append(a)
+
+
+def _parse(page: str) -> _Page:
+    parsed = _Page()
+    parsed.feed((SITE / page).read_text(encoding="utf-8"))
+    return parsed
+
+
+@pytest.mark.parametrize("page", ["index.html", "viewer.html"])
+def test_site_pages_load_only_local_files_that_exist(page: str) -> None:
+    parsed = _parse(page)
+    for url in parsed.loads:
+        assert not re.match(r"^(https?:)?//", url), f"{page} loads a third-party resource: {url}"
+        assert (SITE / url).is_file(), f"{page} loads a missing file: {url}"
+    for url in parsed.links:
+        if re.match(r"^(https?:|mailto:)", url):
+            continue
+        path, _, anchor = url.partition("#")
+        target = SITE / (path or page)
+        if target.is_dir():
+            target = target / "index.html"
+        assert target.is_file(), f"{page} links to a missing page: {url}"
+        if anchor and target.suffix == ".html" and target.name != "viewer.html":
+            assert anchor in _parse(str(target.relative_to(SITE))).ids, f"{page}: no #{anchor}"
+
+
+@pytest.mark.parametrize("page", ["index.html", "viewer.html"])
+def test_site_images_have_alt_text(page: str) -> None:
+    for img in _parse(page).images:
+        assert "alt" in img, f"{page}: <img src={img.get('src')}> has no alt attribute"
+
+
+def test_site_landing_page_links_repo_model_and_model_card() -> None:
+    links = _parse("index.html").links
+    assert REPO_URL in links and HF_URL in links and "viewer.html" in links
+    assert f"{REPO_URL}/blob/main/docs/MODEL_CARD.md" in links
+
+
+def test_site_scripts_use_only_local_files() -> None:
+    for js in (SITE / "assets").glob("*.js"):
+        text = js.read_text(encoding="utf-8")
+        assert not re.search(r"https?://", text), f"{js.name} refers to a remote URL"
+        for module in re.findall(r'from "(\./[^"]+)"', text):
+            assert (js.parent / module).is_file(), f"{js.name} imports a missing module {module}"
