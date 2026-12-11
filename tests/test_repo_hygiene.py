@@ -20,6 +20,13 @@ MUST_BE_IGNORED = [
     "data/raw/Task01_BrainTumour.tar",
     "data/raw/Task01_BrainTumour/imagesTr/BRATS_001.nii.gz",
     "data/cache/msd/abc.pt",
+    # loose credential files (no secret was ever committed; keep it that way)
+    ".netrc",
+    "hf_token",
+    "token.txt",
+    "synapse_token.txt",
+    "secrets.json",
+    "credentials.json",
     "checkpoints/segresnet_baseline/best.pt",
     "outputs/runs/smoke/log.csv",
     "outputs/eda/case_stats.csv",

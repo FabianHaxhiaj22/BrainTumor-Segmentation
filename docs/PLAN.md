@@ -109,11 +109,13 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
 - [x] README top: summary, test results table, demo GIF, badges; "What I'd do next" section.
 - [x] GitHub repo description, topics and website set.
 - [x] Architecture figure (`python -m brats_seg.architecture`, drawn from the config and model).
-- [x] Weights and two example cases in a **private** Hugging Face model repo
+- [x] Weights and two example cases in a Hugging Face model repo
   (`FabianAimodel/brain-tumor-segresnet`); `python -m brats_seg.hub download` runs the demo
   without training.
 - [x] Security check: history scanned for secrets, `.cache/` ignored, Dependabot alerts on.
-- [ ] **Manual:** make the model repo public when ready (Hugging Face → repo → Settings).
+- [x] Model repo made public (2026-12-11), after its history was removed: the repo was deleted
+  and recreated with only the v2 weights, the two v2 examples and the card, so the v1 weights
+  and old examples are not reachable by an old commit ID.
 
 ### M7: Model improvements (in progress)
 Goal: a second architecture on the same split, and a fix for small enhancing tumor

@@ -40,6 +40,12 @@ wandb/
 *.pem
 *.key
 secrets/
+secrets.json
+credentials.json
+*token*.txt
+hf_token
+.netrc
+_netrc
 # Tool caches can hold tokens (e.g. a Hugging Face token under .cache/huggingface/)
 .cache/
 .huggingface/
