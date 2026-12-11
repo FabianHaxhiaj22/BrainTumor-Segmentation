@@ -1,0 +1,6 @@
+The images in this folder are derived from the Medical Segmentation Decathlon Task01_BrainTumour
+data (http://medicaldecathlon.com/), which comes from BraTS 2016/2017 and is licensed CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). Changes: resampled to 1 mm, cropped to the
+brain, intensity-windowed, cut into axial slices and tiled; pred.png holds a model's segmentation
+and gt.png the outline of the reference segmentation. Shared under CC BY-SA 4.0.
+Not for clinical use. Not medical advice.
