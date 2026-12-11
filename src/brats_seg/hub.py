@@ -87,7 +87,7 @@ settings and applies the same preprocessing as the evaluation:
 from brats_seg.inference import Segmenter
 
 seg = Segmenter("outputs/hub/model.pt")  # CPU by default
-case = "outputs/hub/examples/BRATS_171"
+case = "outputs/hub/examples/BRATS_131"
 result = seg([f"{{case}}/{{name}}.nii.gz" for name in ("flair", "t1", "t1c", "t2")])
 print(result.volumes_ml())  # {{'WT': ..., 'TC': ..., 'ET': ...}} in mL; result.masks: 3 x D x H x W
 ```
@@ -179,6 +179,9 @@ def upload(folder: Path, repo_id: str = DEFAULT_REPO_ID, *, private: bool = True
         repo_type="model",
         folder_path=str(folder),
         commit_message="Upload SegResNet weights, example cases and model card",
+        # Examples from an earlier upload that are not in the folder would stay on the Hub
+        # and be downloaded next to the new ones: remove them in the same commit.
+        delete_patterns=["examples/**"],
     )
     return str(url)
 
@@ -225,7 +228,7 @@ def main(argv: list[str] | None = None) -> None:
 
     prep = sub.add_parser("prepare", help="build the model repo folder locally")
     prep.add_argument(
-        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline/best.pt")
+        "--checkpoint", type=Path, default=Path("checkpoints/segresnet_baseline_v2/best.pt")
     )
     prep.add_argument("--out", type=Path, default=DEFAULT_UPLOAD_DIR)
     prep.add_argument("--source", default="msd")

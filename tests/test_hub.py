@@ -22,7 +22,7 @@ def checkpoint(tmp_path: Path) -> Path:
 
 
 def test_model_card_has_metadata_license_and_disclaimer() -> None:
-    card = hub.model_card(["BRATS_171"])
+    card = hub.model_card(["BRATS_131"])
     assert card.startswith("---\nlicense: cc-by-sa-4.0\n")
     assert "pipeline_tag: image-segmentation" in card
     assert "Not for clinical use. Not medical advice." in card
@@ -30,7 +30,7 @@ def test_model_card_has_metadata_license_and_disclaimer() -> None:
     assert "[!IMPORTANT]" not in card and "Superseded (leaky split)" in card
     for cite in ("Antonelli", "Simpson", "Menze", "Bakas"):
         assert cite in card
-    assert "BRATS_171" in card and "python -m brats_seg.hub download" in card
+    assert "BRATS_131" in card and "python -m brats_seg.hub download" in card
     # Relative links from docs/ now point at GitHub.
     assert "](RESULTS.md" not in card and "](../" not in card
     assert f"{hub.GITHUB_URL}/blob/main/docs/RESULTS.md" in card
@@ -87,6 +87,8 @@ def test_upload_creates_a_private_repo(checkpoint: Path, msd_root: Path, tmp_pat
     repo_id, kwargs = calls["create"]
     assert repo_id == "me/model" and kwargs["private"] is True and kwargs["repo_type"] == "model"
     assert calls["upload"]["folder_path"] == str(folder)
+    # examples of an earlier upload are removed, so a download never mixes old and new cases
+    assert calls["upload"]["delete_patterns"] == ["examples/**"]
 
 
 def test_download_checks_the_weights(checkpoint: Path, msd_root: Path, tmp_path: Path,

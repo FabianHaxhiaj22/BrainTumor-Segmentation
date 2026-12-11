@@ -100,8 +100,8 @@ Development uses MSD Task01_BrainTumour until BraTS access is sorted out; the co
   environment with only the Space's requirements.
 - [x] HF account and token set up. Creating the Space failed (402): Gradio Spaces on CPU basic
   now need a paid plan ([`docs/DEMO.md`](DEMO.md#hosting-on-hugging-face-needs-a-paid-plan)).
-- [x] Local only for now: README shows a GIF of the app on BRATS_171 and the steps to run it
-  locally.
+- [x] Local only for now: README shows a GIF of the app on test case BRATS_131 (re-recorded with
+  the v2 model; first GIF: BRATS_171) and the steps to run it locally.
 
 ### M6: Polish (done)
 - [x] [Model card](MODEL_CARD.md): model details, intended use, data, training, test metrics,
@@ -184,8 +184,10 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
   tables in [RESULTS.md](RESULTS.md). Final SegResNet: Dice WT 0.898 / TC 0.813 / ET 0.758,
   mean 0.823 (leaky first split: 0.846). ET-weighted 0.820, DynUNet 0.815; paired differences
   all within noise. ET < 5 mL: 0.632 (19 cases); both empty-ET test cases get a little false ET.
-- [ ] Update the demo and the Hugging Face model repo to the v2 model; pick new example cases
-  from the patient-split test set (BRATS_171 is now a validation case).
+- [x] Demo and Hugging Face model repo updated to the v2 model (2026-12-11): new weights,
+  examples BRATS_131 (median test Dice) and BRATS_459 (worst) from the patient-split test set,
+  GIF re-recorded. The old examples were not held out any more (BRATS_171 is in val, BRATS_381
+  in train).
 
 Decision rule, fixed before any test run: a small-ET variant is adopted only if validation ET
 Dice on 0 < ET < 5 mL rises (paired bootstrap 95% interval above 0) and the mean Dice over

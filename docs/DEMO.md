@@ -13,10 +13,13 @@ requires a paid plan (PRO) to host a Gradio Space on its basic CPU hardware (det
 
 - **Input:** four NIfTI files (FLAIR, T1, T1c, T2), co-registered and skull-stripped, about
   1 mm (BraTS-style), or one of two bundled example cases from the held-out test split.
-- **Model:** `best.pt` (epoch 105) exported without the optimizer state (19 MB). Same
-  preprocessing and the same sliding-window inference as the test evaluation, so the demo
-  reproduces the evaluation exactly: for BRATS_381 it reports WT 14.1, TC 1.3 and ET 0.2 mL,
-  the same predicted volumes as `outputs/eval/segresnet_baseline/test/per_case.csv`.
+- **Model:** `best.pt` of run `segresnet_baseline_v2` (epoch 190, split by patient) exported
+  without the optimizer state (19 MB). Same preprocessing and the same sliding-window inference
+  as the test evaluation, so the demo reproduces it: on CPU it reports WT 180.8, TC 45.8 and ET
+  22.7 mL for BRATS_131 and 22.5 / 1.9 / 0.9 mL for BRATS_459, within 0.01 mL of the GPU
+  evaluation in `outputs/eval/segresnet_baseline_v2/test/per_case.csv`.
+- **Examples:** BRATS_131 (median test Dice) and BRATS_459 (worst test Dice, a small tumor),
+  both from the test split of the patient-level split.
 - **Output:** a slice viewer (slider; axial, coronal or sagittal; background sequence; overlay on
   or off) with WT / TC / ET colored as in [RESULTS.md](RESULTS.md), the WT / TC / ET volumes in
   mL, and the time the segmentation took.
@@ -43,7 +46,7 @@ From your own checkpoint:
 
 ```bash
 # 1. Build the Space folder (needs best.pt and the MSD data; writes outputs/space/, git-ignored)
-uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline_v2/best.pt
 
 # 2. Start the app on http://127.0.0.1:7860 (the model runs on the CPU, as on a Space)
 uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt \
@@ -52,7 +55,7 @@ uv run --no-sync python -m brats_seg.app --weights outputs/space/model/model.pt 
 
 The full setup from a fresh clone is in the README:
 [Run the demo locally](../README.md#run-the-demo-locally). With all threads of my desktop CPU,
-the upload of BRATS_171 in the README GIF took 13.8 s (model 13.3 s).
+the upload of BRATS_131 in the README GIF took 13.7 s (model 13.1 s).
 
 ## CPU time on a "CPU basic" Space
 
@@ -177,7 +180,7 @@ plain `hf` works). `<user>` is your Hugging Face username.
    ```
 4. **Build and review the folder:**
    ```bash
-   uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline/best.pt
+   uv run --no-sync python -m brats_seg.space --checkpoint checkpoints/segresnet_baseline_v2/best.pt
    ```
    Read `outputs/space/README.md` (license, attribution, disclaimer) and check that
    `outputs/space/` holds only `app.py`, `requirements.txt`, `README.md`, `LICENSE-CODE`,
