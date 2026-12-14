@@ -136,9 +136,88 @@ as the median over cases [min, max]:
 ## Known limitations
 
 - BraTS 2016/2017-era data: older scanners and protocols, and fewer cases than BraTS 2023+
-  GLI (about 1250). Final results should come from BraTS GLI if access works out.
+  GLI (about 1250). The model is tested on BraTS 2023 GLI as external data (next section); it
+  is not trained on it.
 - MSD's label 2 merges necrosis and non-enhancing tumor, so TC is comparable to BraTS TC but
   the sub-labels are not.
 - MSD has one timepoint per patient, but 114 patients appear twice under different case IDs
   (see [Splits](#splits)), so a split by case ID is not patient-level. The BraTS 2023+ loader
   groups timepoints by patient.
+
+## External test data: BraTS 2023 GLI
+
+Used **only for testing** the frozen model (milestone M8), never for training or model choice.
+Results: [RESULTS.md, External validation (BraTS 2023)](RESULTS.md#external-validation-brats-2023).
+
+| | |
+|---|---|
+| Name | ASNR-MICCAI BraTS 2023 adult glioma (GLI) training data, Synapse `syn51156910` (the same cases as BraTS 2021) |
+| Cases | 1251 labeled cases from 1133 patients (118 with a second timepoint, `-001`), one NIfTI per sequence: `t2f`, `t1n`, `t1c`, `t2w`, `seg` |
+| Geometry | 240 × 240 × 155 voxels, 1 mm, skull-stripped, SRI24 template; headers say LPS |
+| Labels | 1 necrotic / non-enhancing tumor core, 2 edema, 3 enhancing tumor |
+| Kept for testing | **966 cases** that do not overlap MSD Task01 ([`splits/brats2023_external.json`](../splits/brats2023_external.json), case IDs only) |
+
+**License and terms.** The post-challenge terms on Synapse (read 2026-12-14): the data is under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (non-commercial use only), the
+attribution statement and citations below are required, and Sage Bionetworks may share download
+activity with the organizers. This repository and the project website hold **no BraTS 2023 images,
+labels or derived slices**: only case IDs, aggregate scores and figures of scores.
+
+> Data used in this publication were obtained as part of the Brain Tumor Segmentation (BraTS)
+> Challenge project through Synapse ID: [syn51156910](https://www.synapse.org/brats2023).
+
+Citations the organizers ask for (any BraTS 2023 dataset, then BraTS-GLI):
+
+- A. Karargyris, R. Umeton, M. J. Sheller, A. Aristizabal, J. George, A. Wuest, S. Pati, et al.,
+  "Federated benchmarking of medical artificial intelligence with MedPerf", *Nature Machine
+  Intelligence* 5, 799–810 (2023). doi:10.1038/s42256-023-00652-2
+- U. Baid et al., "The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and
+  Radiogenomic Classification", arXiv:2107.02314 (2021).
+- B. H. Menze, A. Jakab, S. Bauer, J. Kalpathy-Cramer, K. Farahani, J. Kirby, et al., "The
+  Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)", *IEEE Transactions on Medical
+  Imaging* 34(10), 1993–2024 (2015). doi:10.1109/TMI.2014.2377694
+- S. Bakas, H. Akbari, A. Sotiras, M. Bilello, M. Rozycki, J. S. Kirby, et al., "Advancing The
+  Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic
+  features", *Scientific Data* 4, 170117 (2017). doi:10.1038/sdata.2017.117
+- Data citations: S. Bakas et al., "Segmentation Labels and Radiomic Features for the
+  Pre-operative Scans of the TCGA-GBM collection", The Cancer Imaging Archive (2017),
+  doi:10.7937/K9/TCIA.2017.KLXWJJ1Q; and "… of the TCGA-LGG collection", The Cancer Imaging
+  Archive (2017), doi:10.7937/K9/TCIA.2017.GJQ7R0EF.
+
+The organizers also ask for the challenge's flagship manuscript once it is published; the
+Synapse page named none when it was read.
+
+**Conversion to the MSD conventions** (`python -m brats_seg.external`; checked by a unit test
+and by eye):
+
+- Channels: the files are listed as `t2f, t1n, t1c, t2w`, which is the MSD order FLAIR, T1,
+  T1gd, T2.
+- Labels: BraTS 2023 1 (necrotic core) → MSD 2, 2 (edema) → MSD 1, 3 (enhancing) → 3. Both give
+  WT = all tumor labels, TC = core + enhancing, ET = enhancing.
+- Orientation: the raw voxel arrays of BraTS 2023 and MSD are mirrored in x and y, and the headers
+  record it (LPS vs identity / RAS). The pipeline reorients to RAS, after which a BraTS 2023 case
+  and its MSD copy are the same array: on case BraTS-GLI-00102-000 and its MSD copy BRATS_459,
+  the preprocessed images match and the regions have identical voxel counts.
+
+**Overlap with MSD Task01, and how it was removed.** MSD Task01 is built from BraTS 2016/2017,
+and BraTS 2021/2023 reuses those patients. The organizers' mapping file
+(`BraTS2023_2017_GLI_Mapping.xlsx`, one row per 2023 case with its ID in BraTS 2021, 2020, 2019,
+2018 and 2017, or N/A) gives each case's first edition: 285 cases go back to BraTS 2017 (the
+whole BraTS 2017 training set), 50 first appear in 2019, 30 in 2020 and 886 in 2021.
+
+- **Rule:** drop every case listed in BraTS 2017 or earlier (285), and any other timepoint of a
+  dropped patient (none).
+- **Cross-check on the images**, because MSD draws on BraTS 2016 and 2017, not only on the
+  BraTS 2017 training set that the mapping lists, so a scan could be in MSD without a 2017 ID:
+  each case was reduced to a fingerprint
+  (8× downsampled, z-scored per channel, reoriented to RAS; the method that found the MSD
+  duplicates) and correlated with all 750 MSD images (484 labeled, 266 unlabeled test). All 285
+  mapped cases match an MSD image at r = 1.000: 262 a labeled case (114 of them twice, which are
+  exactly MSD's 114 duplicated patients) and 23 only an unlabeled test image. None of the other
+  966 cases comes close: the highest correlation is 0.469.
+- **Result: 966 cases kept** (899 from private collections, 33 CPTAC-GBM, 30 IvyGAP, 4
+  ACRIN-FMISO), 285 excluded.
+- **Label drift:** for the 262 scans that are in both MSD (labeled) and BraTS 2023, the BraTS 2023
+  mask is identical to the closest MSD mask in 205 cases; over all 262 the mean Dice is WT 0.980,
+  TC 0.933, ET 0.901. Some references were revised for BraTS 2021, so the external labels are
+  not exactly the labels the model learned from, even for the same scans.

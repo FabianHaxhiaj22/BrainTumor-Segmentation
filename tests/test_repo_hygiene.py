@@ -46,6 +46,13 @@ MUST_BE_IGNORED = [
     "features.npz",
     "outputs/hub/model.pt",
     "outputs/hub_upload/examples/BRATS_171/t1c.nii.gz",
+    # BraTS 2023 external test: organizer files, converted copies and per-case scores stay local
+    "BraTS2023_2017_GLI_Mapping.xlsx",
+    "data/raw/brats2023/BraTS2023_2017_GLI_Mapping.xlsx",
+    "outputs/brats2023_msd/imagesTr/BraTS-GLI-00000-000.nii.gz",
+    "outputs/brats2023_msd/dataset.json",
+    "outputs/previews/brats2023/BraTS-GLI-00000-000.png",
+    "outputs/eval/segresnet_baseline_v2/brats2023/per_case.csv",
 ]
 
 MUST_BE_TRACKED = [
@@ -73,6 +80,8 @@ MUST_BE_TRACKED = [
     "site/cases/BRATS_131/flair.webp",
     "site/cases/BRATS_131/pred.png",
     "src/brats_seg/hub.py",
+    "src/brats_seg/external.py",
+    "splits/brats2023_external.json",
 ]
 
 
@@ -112,3 +121,17 @@ def test_project_files_are_not_ignored(path: str) -> None:
 def test_docs_keep_the_disclaimer(path: str) -> None:
     text = (REPO_ROOT / path).read_text(encoding="utf-8")
     assert "Not for clinical use" in text and "Not medical advice" in text, path
+
+
+def test_site_shows_msd_cases_only() -> None:
+    """BraTS 2023 images must not be redistributed (its terms): the viewer holds MSD cases only."""
+    import re
+
+    cases = [p.name for p in (REPO_ROOT / "site" / "cases").iterdir() if p.is_dir()]
+    assert cases and all(re.fullmatch(r"BRATS_\d{3}", c) for c in cases), cases
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
+    images = (".png", ".webp", ".gif", ".jpg", ".jpeg", ".nii", ".gz")
+    leaked = [f for f in tracked if "brats-gli" in f.lower() and f.lower().endswith(images)]
+    assert not leaked, leaked

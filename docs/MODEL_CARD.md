@@ -104,6 +104,25 @@ Volumes are not biased overall: the median ratio of predicted to true volume is 
 (TC) and 1.05 (ET). Among the worst cases, small cores are more often over- than
 under-segmented.
 
+### External validation (BraTS 2023)
+
+Run once on 2026-12-14, no retraining: 966 BraTS 2023 GLI training cases (848 patients) that
+are not in MSD Task01. The 285 overlapping cases were removed with the organizers' BraTS 2023 →
+2017 mapping and confirmed by image fingerprints. Mean Dice with 95% bootstrap intervals over
+patients:
+
+| Region | BraTS 2023 (n = 966) | MSD test (n = 73) |
+|---|---|---|
+| WT | 0.912 [0.904, 0.919] | 0.898 [0.879, 0.914] |
+| TC | 0.893 [0.880, 0.906] | 0.813 [0.774, 0.848] |
+| ET | 0.849 [0.835, 0.861] | 0.758 [0.700, 0.810] |
+| Mean | 0.885 [0.875, 0.894] | 0.823 [0.791, 0.852] |
+
+The external score is higher. It is not leakage, and not easier labels (on 47 MSD test scans that
+are also in BraTS 2023, the 2023 labels score −0.016 lower). Small enhancing tumor stays the weak
+spot (ET Dice 0.646 below 5 mL), and the worst cases are diffuse, barely enhancing tumors.
+Details: [RESULTS.md](RESULTS.md#external-validation-brats-2023).
+
 ### Superseded: first model on the leaky split
 
 > [!IMPORTANT]
@@ -124,9 +143,10 @@ ET Dice on that test set was 0.538 for the 18 cases below 5 mL of ET.
 
 - **Small regions are the weak spot.** ET Dice drops to 0.63 below 5 mL, and small cores are
   often over-segmented. Any use that depends on small lesions would be affected most.
-- **Old, narrow data.** BraTS 2016/2017 scans only (via MSD). Not tested on BraTS 2023+, other
-  scanners, protocols or sites, or any external data set. MSD has no site or scanner metadata,
-  so performance per site is unknown.
+- **Old, narrow training data.** Trained on BraTS 2016/2017 scans only (via MSD). Tested on one
+  external data set, BraTS 2023 GLI (966 cases, newer collections), where it held up; other
+  scanners, protocols, countries or post-treatment scans are untested. Neither data set has
+  scanner metadata, so performance per scanner is unknown.
 - **No demographic analysis.** MSD ships no age, sex or other patient metadata, so the model
   cannot be checked for performance differences between patient groups.
 - **Strict input assumptions.** Skull-stripped, co-registered, all four sequences, about 1 mm.
@@ -157,5 +177,12 @@ the MSD Task01 download and about 3 h on an RTX 3070 (with the 27 GB disk cache)
 Trained on MSD Task01_BrainTumour (CC BY-SA 4.0). Cite: M. Antonelli et al., *Nature
 Communications* 13, 4128 (2022); A. L. Simpson et al., arXiv:1902.09063 (2019); B. H. Menze et
 al., *IEEE TMI* 34(10), 2015; S. Bakas et al., *Scientific Data* 4, 170117 (2017).
+External test data: BraTS 2023 GLI (CC BY-NC 4.0, used for evaluation only, not redistributed).
+Data used in this publication were obtained as part of the Brain Tumor Segmentation (BraTS)
+Challenge project through Synapse ID: [syn51156910](https://www.synapse.org/brats2023). Cite: A.
+Karargyris et al., *Nature Machine Intelligence* 5, 799–810 (2023); U. Baid et al.,
+arXiv:2107.02314 (2021); B. H. Menze et al., *IEEE TMI* 34(10), 2015; S. Bakas et al.,
+*Scientific Data* 4, 170117 (2017); and the TCIA data citations listed in
+[DATA.md](DATA.md#external-test-data-brats-2023-gli).
 SegResNet: A. Myronenko, "3D MRI brain tumor segmentation using autoencoder regularization",
 BrainLes 2018 (arXiv:1810.11654).

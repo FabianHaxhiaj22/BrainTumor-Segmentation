@@ -20,6 +20,7 @@
       <nav aria-label="Main">
         <a href="#overview">Overview</a>
         <a href="#results">Results</a>
+        <a href="#external">External test</a>
         <a href="#leak">The leak</a>
         <a href="viewer.html">Viewer</a>
         <a href="https://github.com/FabianHaxhiaj22/BrainTumor-Segmentation">GitHub</a>
@@ -235,6 +236,80 @@
       </div>
     </section>
 
+    <section id="external">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">External validation</span>
+          <h2>966 newer scans from BraTS 2023</h2>
+          <p class="lead">The frozen model was run once, without retraining, on BraTS 2023 adult glioma cases it
+            never saw: 966 cases from 848 patients, after removing the 285 cases that are also in its training
+            data. It scored higher than on its own test split.</p>
+        </div>
+
+        <div class="stats">
+          <div class="card stat primary">
+            <h3>Mean Dice <span class="code">3 regions</span></h3>
+            <p class="value"><span class="sr-only">Mean Dice over the three regions on BraTS 2023: </span>0.885</p>
+            <div class="meter" aria-hidden="true"><span style="width:88.5%"></span></div>
+            <p>95% interval 0.875 to 0.894, against 0.823 on the MSD test split.</p>
+          </div>
+          <div class="card stat">
+            <h3>Whole tumor <span class="code">WT</span></h3>
+            <p class="value"><span class="sr-only">Dice mean: </span>0.912</p>
+            <div class="meter" aria-hidden="true"><span style="width:91.2%; --c: var(--wt)"></span></div>
+            <dl><dt>95% interval</dt><dd>0.904–0.919</dd><dt>MSD test</dt><dd>0.898</dd></dl>
+          </div>
+          <div class="card stat">
+            <h3>Tumor core <span class="code">TC</span></h3>
+            <p class="value"><span class="sr-only">Dice mean: </span>0.893</p>
+            <div class="meter" aria-hidden="true"><span style="width:89.3%; --c: var(--tc)"></span></div>
+            <dl><dt>95% interval</dt><dd>0.880–0.906</dd><dt>MSD test</dt><dd>0.813</dd></dl>
+          </div>
+          <div class="card stat">
+            <h3>Enhancing tumor <span class="code">ET</span></h3>
+            <p class="value"><span class="sr-only">Dice mean: </span>0.849</p>
+            <div class="meter" aria-hidden="true"><span style="width:84.9%; --c: var(--et)"></span></div>
+            <dl><dt>95% interval</dt><dd>0.835–0.861</dd><dt>MSD test</dt><dd>0.758</dd></dl>
+          </div>
+        </div>
+        <p class="footnote">Intervals are 95% bootstrap intervals over patients. Overlap with the training data was
+          removed with the organizers' BraTS 2023 to 2017 case mapping and checked against all 750 MSD images.</p>
+
+        <div class="sub-head">
+          <h3>Why higher, and what still fails</h3>
+          <p>An external test usually scores lower, so the gap was checked.</p>
+        </div>
+        <div class="fails">
+          <div class="card fail">
+            <h3>Not leakage, not easier labels</h3>
+            <div class="pair">
+              <div><span class="big">0.469</span><span class="lbl">closest image match to any MSD case (a copy scores 1.000)</span></div>
+              <div><span class="big">−0.016</span><span class="lbl">Dice change on 47 shared scans scored with the 2023 labels</span></div>
+            </div>
+            <p>Tumors are larger in BraTS 2023, but it scores higher within every size range too. The newer cases
+              themselves seem easier for the model.</p>
+          </div>
+          <div class="card fail">
+            <h3>Same weak spots</h3>
+            <div class="pair">
+              <div><span class="big bad">0.646</span><span class="lbl">ET Dice, 136 cases under 5 mL (MSD test: 0.632)</span></div>
+              <div><span class="big bad">31</span><span class="lbl">of 966 cases below a mean Dice of 0.5</span></div>
+            </div>
+            <p>Small enhancing regions, and diffuse tumors that barely enhance: half of the 31 failures have less
+              than 1 mL of enhancing tumor.</p>
+          </div>
+        </div>
+        <figure class="plate">
+          <div class="paper" tabindex="0" role="group" aria-label="Figure: Dice against tumor-region size on BraTS 2023">
+            <img src="img/brats2023_dice_vs_volume.png" width="1100" height="374" loading="lazy"
+              alt="Scatter plots of per-case Dice on the 966 BraTS 2023 cases against the reference volume for whole tumor, tumor core and enhancing tumor; most cases score above 0.9 and low scores cluster at small volumes">
+          </div>
+          <figcaption>Per-case Dice on BraTS 2023 against the reference volume of each region. Scores only: BraTS 2023
+            images are not redistributed here.<span class="scroll-hint"> Scroll the figure sideways to see all three panels.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="leak">
       <div class="wrap">
         <div class="callout">
@@ -330,6 +405,21 @@
               <li>A. L. Simpson et al., arXiv:1902.09063 (2019)</li>
               <li>B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015</li>
               <li>S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017)</li>
+            </ul>
+          </dd>
+          <dt>External test</dt>
+          <dd>BraTS 2023 GLI, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>, used for
+            evaluation only; no images are shown. Data used in this publication were obtained as part of the Brain
+            Tumor Segmentation (BraTS) Challenge project through Synapse ID:
+            <a href="https://www.synapse.org/brats2023">syn51156910</a>.</dd>
+          <dt>Cite</dt>
+          <dd>
+            <ul class="cites">
+              <li>A. Karargyris et al., <em>Nature Machine Intelligence</em> 5, 799–810 (2023)</li>
+              <li>U. Baid et al., arXiv:2107.02314 (2021)</li>
+              <li>B. H. Menze et al., <em>IEEE TMI</em> 34(10), 2015</li>
+              <li>S. Bakas et al., <em>Scientific Data</em> 4, 170117 (2017)</li>
+              <li>S. Bakas et al., TCIA (2017), doi:10.7937/K9/TCIA.2017.KLXWJJ1Q and 10.7937/K9/TCIA.2017.GJQ7R0EF</li>
             </ul>
           </dd>
           <dt>Note</dt>

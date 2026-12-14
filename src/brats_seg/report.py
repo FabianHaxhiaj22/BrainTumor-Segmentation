@@ -131,10 +131,16 @@ DARK = Theme(
 
 
 def plot_dice_vs_volume(
-    rows: list[dict], path: Path, subset: str = "test", theme: Theme = LIGHT
+    rows: list[dict],
+    path: Path,
+    subset: str = "test",
+    theme: Theme = LIGHT,
+    title: str | None = None,
 ) -> Path:
     """Per-case Dice against ground-truth region volume (log scale), one panel per region."""
     t = theme
+    # Hundreds of cases (external data) need smaller, lighter markers to stay readable.
+    size, alpha = (22, 1.0) if len(rows) <= 200 else (9, 0.55)
     fig = Figure(figsize=(10, 3.4), facecolor=t.background)
     axes = fig.subplots(1, 3, sharey=True)
     for ax, region in zip(axes, REGIONS, strict=True):
@@ -143,8 +149,9 @@ def plot_dice_vs_volume(
         dice = np.array([float(r[f"dice_{key}"]) for r in rows])
         shown = vol > 0
         ax.set_facecolor(t.background)
-        ax.scatter(vol[shown], dice[shown], s=22, color=t.regions[region],
-                   edgecolors=t.background, linewidths=0.8, zorder=3)  # fmt: skip
+        ax.scatter(vol[shown], dice[shown], s=size, color=t.regions[region], alpha=alpha,
+                   edgecolors=t.background, linewidths=0.8 if alpha == 1 else 0.3,
+                   zorder=3)  # fmt: skip
         ax.set_xscale("log")
         if shown.any():
             ax.xaxis.set_major_locator(FixedLocator(log_ticks(vol[shown].min(), vol[shown].max())))
@@ -166,8 +173,8 @@ def plot_dice_vs_volume(
         _style(ax, grid=t.grid, text_2=t.text_2)
         ax.grid(axis="x", color=t.grid, linewidth=0.5)
     axes[0].set_ylabel("Dice per case", fontsize=8, color=t.text_2)
-    fig.suptitle(f"{subset.capitalize()} split (n = {len(rows)}): Dice vs tumor-region size",
-                 fontsize=10, color=t.text, x=0.01, ha="left")  # fmt: skip
+    title = title or f"{subset.capitalize()} split (n = {len(rows)}): Dice vs tumor-region size"
+    fig.suptitle(title, fontsize=10, color=t.text, x=0.01, ha="left")
     fig.tight_layout()
     return _save(fig, path, dpi=t.dpi, facecolor=t.background)
 

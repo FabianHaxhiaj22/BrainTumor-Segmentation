@@ -3,7 +3,7 @@
 Brain tumor segmentation on multi-modal MRI (BraTS), built as a portfolio project.
 **Not for clinical use. Not medical advice.**
 
-Last reviewed: 2026-12-09.
+Last reviewed: 2026-12-14.
 
 ## Milestones
 
@@ -202,6 +202,34 @@ The baseline's full step took 0.63 s, so training was limited by data loading, n
 Decision rule, fixed before any test run: a small-ET variant is adopted only if validation ET
 Dice on 0 < ET < 5 mL rises (paired bootstrap 95% interval above 0) and the mean Dice over
 all regions drops by at most 0.005.
+
+### M8: External validation on BraTS 2023 GLI (done, no retraining)
+Goal: test the frozen final model (SegResNet baseline v2) once on data it was not trained on.
+
+- [x] Data: BraTS 2023 GLI training data (1251 cases, 1133 patients) and the organizers'
+  BraTS 2023 → 2017 mapping, from Synapse (`syn51156910`), unzipped outside the repository
+  (`C:\brats2023\`). Terms read 2026-12-14: CC BY-NC 4.0, attribution statement and citations
+  required (in DATA.md, README, model card, site). No images are redistributed.
+- [x] Converter (`brats_seg.external convert`): channels `t2f, t1n, t1c, t2w` → FLAIR, T1, T1gd,
+  T2; labels NCR 1 → MSD 2, edema 2 → MSD 1, ET 3 → 3; reoriented to RAS. Found: the raw arrays
+  are mirrored in x and y against MSD, and the headers (LPS vs identity) record it, so the
+  existing RAS reorientation lines them up. Checked by a unit test, on a scan in both datasets
+  (BraTS-GLI-00102-000 = MSD BRATS_459: identical preprocessed input and region voxel counts)
+  and by eye on five converted cases.
+- [x] Overlap removed (`exclude` → `splits/brats2023_external.json`): 285 cases the mapping lists
+  in BraTS 2017 (MSD Task01 = BraTS 2016/2017) dropped. Cross-check with image fingerprints
+  against all 750 MSD images: all 285 match at r = 1.000 (262 labeled MSD cases, 114 of them
+  twice = MSD's 114 duplicated patients; 23 only in MSD's unlabeled test images), no other case
+  above 0.469. No second timepoint of a dropped patient remained. **966 cases kept (848
+  patients).**
+- [x] One evaluation (`evaluate`, `report`), same preprocessing and inference as the MSD test:
+  **mean Dice 0.885 [0.875, 0.894]**, WT 0.912, TC 0.893, ET 0.849 (95% bootstrap over
+  patients), against 0.823 [0.791, 0.852] on MSD test (+0.061 [+0.031, +0.096]). Size bins
+  and subgroups in RESULTS.md. ET < 5 mL: 0.646 (136 cases).
+- [x] Why higher (`relabel`): not leakage, not easier labels (47 MSD test scans that are also in
+  BraTS 2023 score −0.016 [−0.036, −0.002] against the 2023 labels); higher in every size bin, so
+  most likely the newer cases themselves.
+- [x] RESULTS, README, model card, data card and site updated (scores only).
 
 ## Manual steps
 
