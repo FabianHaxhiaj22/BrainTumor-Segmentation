@@ -2,7 +2,9 @@
 
 Test results on the patient-level split (2026-12-11). The final model is the SegResNet
 baseline retrained on that split (run `segresnet_baseline_v2`); a region-weighted SegResNet
-and a DynUNet were tested alongside it.
+and a DynUNet were tested alongside it. The same frozen model was then tested once on external
+data, 966 BraTS 2023 GLI cases that are not in MSD (2026-12-14):
+[External validation (BraTS 2023)](#external-validation-brats-2023).
 **Not for clinical use. Not medical advice.**
 
 > [!NOTE]
@@ -69,6 +71,98 @@ No difference is clear of noise. The ET-weighted loss again leans towards better
 test (+0.033), as it did on validation (+0.009), but neither interval excludes 0. DynUNet has 6.6
 times the parameters and is not better. All three models find all 19 small enhancing regions
 (any overlap) and all three put a little false ET into both empty-ET cases.
+
+## External validation (BraTS 2023)
+
+The final SegResNet, frozen on 2026-12-11, was run once on 2026-12-14 on BraTS 2023 adult glioma
+(GLI) training cases that are not part of MSD Task01. Nothing was retrained or tuned; the model,
+preprocessing, sliding window and 0.5 threshold are those of the MSD test run, with no
+post-processing. **Not for clinical use. Not medical advice.**
+
+| | |
+|---|---|
+| Data | BraTS 2023 GLI training data (the BraTS 2021 cases): 1251 cases from 1133 patients ([data card](DATA.md#external-test-data-brats-2023-gli)) |
+| Overlap removed | 285 cases that the organizers' BraTS 2023 → 2017 mapping lists in BraTS 2017 (MSD Task01 is built from BraTS 2016/2017). Image fingerprints confirm it: all 285 match one of the 750 MSD images at r = 1.000, and none of the remaining cases matches any MSD image above r = 0.469. No second timepoint of an excluded patient was left in |
+| Test set | **966 cases, 848 patients** (118 patients with two timepoints): 886 first released in BraTS 2021, 30 in 2020, 50 in 2019; 899 from private collections, 33 CPTAC-GBM, 30 IvyGAP, 4 ACRIN-FMISO. Case IDs: [`splits/brats2023_external.json`](../splits/brats2023_external.json) |
+| Conversion | channels `t2f, t1n, t1c, t2w` = MSD's FLAIR, T1, T1gd, T2; labels NCR 1 → TC, edema 2 → WT only, ET 3 → ET; the arrays are mirrored in x and y against MSD and the headers say so, so reorienting to RAS lines them up. Checked by a unit test, on a scan that is in both datasets (identical preprocessed input and region voxel counts) and by eye on five cases |
+| Statistics | 95% intervals from 10,000 bootstrap resamples of **patients** (second timepoints and MSD's duplicated patients are not independent cases); the difference resamples both sets independently |
+
+### Results (n = 966)
+
+| Region | BraTS 2023 Dice [95% CI] | Median | MSD test Dice [95% CI] | Median | Difference |
+|---|---|---|---|---|---|
+| WT (whole tumor) | 0.912 [0.904, 0.919] | 0.947 | 0.898 [0.879, 0.914] | 0.924 | +0.014 [−0.004, +0.034] |
+| TC (tumor core) | 0.893 [0.880, 0.906] | 0.955 | 0.813 [0.774, 0.848] | 0.873 | +0.080 [+0.041, +0.121] |
+| ET (enhancing tumor) | 0.849 [0.835, 0.861] | 0.913 | 0.758 [0.700, 0.810] | 0.843 | +0.091 [+0.037, +0.150] |
+| **Mean of the three** | **0.885 [0.875, 0.894]** | 0.934 | 0.823 [0.791, 0.852] | 0.867 | +0.061 [+0.031, +0.096] |
+
+HD95 median WT / TC / ET: 3.0 / 2.0 / 1.4 mm on BraTS 2023, against 4.0 / 5.9 / 2.2 mm on MSD
+test. Six BraTS 2023 cases have no ET in the reference; the model correctly predicts none in two
+and 0.07–0.57 mL of false ET in four (scored ET Dice 0 under the BraTS convention). Over the 960
+cases with ET, ET Dice is 0.852.
+
+![Per-case Dice on the 966 BraTS 2023 cases against the reference volume of each region, log scale; most cases score above 0.9, and low scores concentrate at small volumes](figures/v2/brats2023_dice_vs_volume.png)
+
+*Per-case Dice against reference volume on BraTS 2023 (scores only; no BraTS 2023 images are
+shown anywhere in this project, following the data terms).*
+
+**By tumor size.** Small regions remain the weak spot, at the same level as on MSD test:
+
+| Reference size | BraTS 2023 cases | BraTS 2023 Dice | MSD test cases | MSD test Dice |
+|---|---|---|---|---|
+| WT < 50 mL (mean Dice) | 248 | 0.829 [0.800, 0.855] | 12 | 0.731 [0.641, 0.823] |
+| 50 ≤ WT < 100 mL (mean Dice) | 302 | 0.894 [0.881, 0.907] | 33 | 0.845 [0.807, 0.877] |
+| WT ≥ 100 mL (mean Dice) | 416 | 0.911 [0.901, 0.920] | 28 | 0.837 [0.785, 0.878] |
+| 0 < ET < 5 mL (ET Dice) | 136 | 0.646 [0.587, 0.703] | 19 | 0.632 [0.500, 0.754] |
+| 5 ≤ ET < 15 mL (ET Dice) | 259 | 0.861 [0.843, 0.877] | 29 | 0.823 [0.783, 0.857] |
+| ET ≥ 15 mL (ET Dice) | 565 | 0.897 [0.890, 0.904] | 23 | 0.846 [0.773, 0.899] |
+| TC < 10 mL (TC Dice) | 203 | 0.750 [0.705, 0.792] | 12 | 0.670 [0.543, 0.784] |
+| TC ≥ 10 mL (TC Dice) | 757 | 0.938 [0.931, 0.943] | 61 | 0.842 [0.806, 0.872] |
+
+The size bins were fixed before the run (the ET and TC bins are those of the MSD analysis).
+
+**By subgroup** (mean Dice): first timepoints 0.887 [0.878, 0.896] (848), second timepoints
+0.865 [0.831, 0.895] (118); private collections 0.881 [0.871, 0.891] (899), CPTAC-GBM 0.947
+(33), IvyGAP 0.907 (30), ACRIN-FMISO 0.935 (4). No subgroup scores below the MSD test set.
+
+**Failures.** 31 cases (3%) score a mean Dice below 0.5. Half of them (16) have less than 1 mL
+of enhancing tumor in the reference, against 33 of all 966 cases: the model does worst on
+diffuse tumors that are bright on FLAIR but barely enhance, and in 9 of the 31 it finds less than
+half of the whole tumor. Small enhancing regions are the other failure, as on MSD.
+
+### Why the external score is higher than the MSD test score
+
+An external test set usually scores lower, so the +0.061 needed checking:
+
+- **Not leakage.** No kept case matches any MSD image (closest r = 0.469, against 1.000 for the
+  285 excluded cases), and the mapping and the image check agree case by case.
+- **Not easier labels.** 47 of the 73 MSD test cases are also in BraTS 2023 (among the excluded
+  cases), with the 2023 reference. Scoring the same predictions against both references
+  (`python -m brats_seg.external relabel`) gives slightly *lower* Dice with the 2023 labels:
+
+  | Region | MSD labels | BraTS 2023 labels | Difference | Cases with the same Dice |
+  |---|---|---|---|---|
+  | WT | 0.900 | 0.895 | −0.005 [−0.014, +0.004] | 30 / 47 |
+  | TC | 0.819 | 0.819 | −0.001 [−0.028, +0.029] | 29 / 47 |
+  | ET | 0.720 | 0.677 | −0.043 [−0.075, −0.017] | 29 / 47 |
+  | Mean | 0.813 | 0.797 | −0.016 [−0.036, −0.002] | 29 / 47 |
+
+- **Partly tumor size.** BraTS 2023 tumors are larger (median ET 18.8 mL vs 8.7 mL on MSD test,
+  WT 90 vs 83 mL), and Dice rises with size. But BraTS 2023 also scores higher within every size
+  bin above, so size does not explain all of it.
+- **Most likely the cases.** 886 of the 966 cases were first released in BraTS 2021, mostly from
+  private collections, while all MSD cases are BraTS 2016/2017 scans. With no scanner or
+  acquisition metadata, which property of the newer scans makes them easier cannot be shown
+  here. What the data does show: the model generalizes to these sites, and its MSD test score
+  understates how it does on this newer data.
+
+**Limits of this test.** It is the BraTS 2023 *training* data (public, labeled), not the
+challenge's hidden test set, and scored with whole-volume Dice and HD95, not the lesion-wise
+metrics BraTS uses since 2023, so it is not comparable with BraTS leaderboards. One model, one
+run. The BraTS 2023 labels follow a later annotation protocol (necrotic core 1, edema 2,
+enhancing 3) than MSD's (edema 1, non-enhancing tumor 2, enhancing 3); the paired check above
+measures the effect of the label change on the 47 shared scans. The data is under CC BY-NC 4.0
+and is not redistributed: this page shows scores only.
 
 ## Model selection on validation
 
@@ -171,10 +265,11 @@ The six cases with the lowest mean Dice:
 
 ## Limitations
 
-- **Old, small dataset.** MSD Task01 is BraTS 2016/2017 data: 484 cases (370 patients) from older
-  scanners and protocols. Results on BraTS 2023+ GLI (about 1250 cases, newer scanners and
-  protocols) may differ, and these numbers are not comparable with BraTS challenge leaderboards,
-  which use other data, a hidden test set and, since 2023, lesion-wise metrics.
+- **Old, small training set.** MSD Task01 is BraTS 2016/2017 data: 484 cases (370 patients) from
+  older scanners and protocols. On 966 newer BraTS 2023 GLI cases the model scores higher, not
+  lower ([External validation](#external-validation-brats-2023)), but none of these numbers is
+  comparable with BraTS challenge leaderboards, which use a hidden test set and, since 2023,
+  lesion-wise metrics.
 - **One split, one seed per model.** No cross-validation and no repeat with another seed, so
   run-to-run variance is unknown. The differences between the three models are within the
   paired intervals above, and the validation-to-test gap (0.854 vs 0.823) shows how much one
@@ -184,8 +279,10 @@ The six cases with the lowest mean Dice:
   with nearly identical images and slightly different masks.
 - **Empty-ET behavior is barely tested,** and it is a weak point: the model put a little false
   ET into both empty-ET test cases (and into the one in validation for the ET-weighted run).
-- **No site or scanner analysis.** MSD does not ship site or scanner metadata. The training data is
-  multi-institutional, but performance on an unseen site or protocol is untested.
+- **Little site or scanner analysis.** MSD does not ship site or scanner metadata. The external test
+  covers unseen sites (BraTS 2021's new collections, CPTAC-GBM, IvyGAP, ACRIN-FMISO) but only by
+  cohort, not by scanner or protocol, and 899 of its 966 cases come from private collections
+  that are not broken down further.
 - **No test-time augmentation, ensembling or post-processing.** Post-processing tuned on
   validation did not pass the decision rule (M7 step 2 in [PLAN.md](PLAN.md)); the others were
   not tried.
@@ -213,6 +310,25 @@ uv run --no-sync python -m brats_seg.compare segresnet_baseline_v2 segresnet_et_
 This writes `outputs/eval/<run>/<subset>/per_case.csv`, `summary.json` and `summary.md`
 (git-ignored) and, with `--figures`, the figures in `docs/figures/v2/`. The training split is
 refused.
+
+External validation (needs the BraTS 2023 GLI training data, unzipped outside the repository,
+and the organizers' mapping file):
+
+```bash
+ROOT=C:/brats2023/ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData
+uv run --no-sync python -m brats_seg.external exclude --root $ROOT \
+    --mapping C:/brats2023/BraTS2023_2017_GLI_Mapping.xlsx --msd-root data/raw
+uv run --no-sync python -m brats_seg.external evaluate --root $ROOT
+uv run --no-sync python -m brats_seg.external report \
+    --mapping C:/brats2023/BraTS2023_2017_GLI_Mapping.xlsx \
+    --figure docs/figures/v2/brats2023_dice_vs_volume.png \
+    --site-figure site/img/brats2023_dice_vs_volume.png
+uv run --no-sync python -m brats_seg.external relabel --root $ROOT
+```
+
+`exclude` writes `splits/brats2023_external.json` (case IDs and match statistics only);
+the others write to `outputs/eval/segresnet_baseline_v2/` (git-ignored). Inference on the 966
+cases took about 20 minutes on the RTX 3070.
 
 ---
 

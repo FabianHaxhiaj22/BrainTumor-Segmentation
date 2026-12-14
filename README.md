@@ -38,6 +38,11 @@ cases with less than 5 mL of enhancing tumor, and the model puts a little false 
 test cases that have none. The DynUNet (mean Dice 0.815) and the region-weighted loss (0.820)
 did not beat the plain SegResNet (0.823). Details: **[docs/RESULTS.md](docs/RESULTS.md)**.
 
+**External validation:** without retraining, the same model scores a mean Dice of **0.885**
+[95% CI 0.875, 0.894] (WT 0.912, TC 0.893, ET 0.849) on 966 BraTS 2023 GLI cases that are not in
+its training data, higher than on its own test split. See
+[External validation (BraTS 2023)](#external-validation-brats-2023).
+
 > [!NOTE]
 > **Earlier numbers superseded.** MSD Task01 contains 114 patients twice under different case
 > IDs. My first split was by case ID, so 23 of its 73 test cases had the same patient in
@@ -195,6 +200,7 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.train` | SegResNet / UNet training with Dice + BCE, mixed precision and sliding-window validation. |
 | `brats_seg.evaluate` | Test- or validation-split inference from a checkpoint; per-case Dice and HD95 per region, summary tables; optional post-processing and saved validation probabilities. |
 | `brats_seg.postprocess` | Per-region thresholds, small-component removal and region nesting, tuned on validation only. |
+| `brats_seg.external` | External test on BraTS 2023 GLI: removes the cases that overlap MSD (mapping file plus image fingerprints), converts cases to the MSD conventions, scores the frozen model and reports bootstrap intervals and size bins. |
 | `brats_seg.compare` | Compares evaluated models case by case: overall table, tumor-size bins, small-ET detection, paired bootstrap differences. |
 | `brats_seg.report` | Results figures: training curves, Dice vs tumor volume, prediction vs ground truth overlays. |
 | `brats_seg.inference` | Weight export and single-case segmentation from four NIfTI files, with input checks. |
@@ -203,8 +209,9 @@ quirks such as 12 cases without enhancing tumor) are in the **[data card](docs/D
 | `brats_seg.hub` | Builds, uploads (private by default) and downloads the Hugging Face model repo with the weights and example cases. |
 | `brats_seg.architecture` | Draws the architecture figure from the config and the model. |
 
-To switch to BraTS later, put the case folders under `data/raw/`, write a split with
-`--source brats2023`, and pass `source="brats2023"` to `build_datasets`.
+The `brats2023` source reads the BraTS 2023+ folder layout directly; it is used for the
+[external test](#external-validation-brats-2023). To train on BraTS instead, write a split with
+`--source brats2023` and pass `source="brats2023"` to `build_datasets`.
 
 ## Training
 
@@ -280,6 +287,45 @@ uv run --no-sync python -m brats_seg.evaluate --checkpoint checkpoints/segresnet
     --figures docs/figures/v2 --log outputs/runs/segresnet_baseline_v2/log.csv
 ```
 
+## External validation (BraTS 2023)
+
+The frozen final model was run once, with no retraining or tuning, on the BraTS 2023 adult glioma
+(GLI) training data: newer, multi-site scans annotated under the BraTS 2021 protocol. MSD Task01
+is built from BraTS 2016/2017, and BraTS 2023 contains those patients again, so 285 of the 1251
+cases were excluded: every case that the organizers' BraTS 2023 → 2017 mapping lists in BraTS
+2017. An image-fingerprint check against all 750 MSD images agrees (all 285 match at r = 1.000,
+no other case above 0.469). That leaves **966 cases from 848 patients**. The conversion (channel
+order, label numbers, a mirrored voxel layout) is unit-tested and was checked on a scan that is
+in both datasets. Intervals are 95% bootstrap intervals over patients.
+
+| Region | BraTS 2023 (n = 966) | MSD test (n = 73) | Difference |
+|---|---|---|---|
+| WT, whole tumor | 0.912 [0.904, 0.919] | 0.898 [0.879, 0.914] | +0.014 [−0.004, +0.034] |
+| TC, tumor core | 0.893 [0.880, 0.906] | 0.813 [0.774, 0.848] | +0.080 [+0.041, +0.121] |
+| ET, enhancing tumor | 0.849 [0.835, 0.861] | 0.758 [0.700, 0.810] | +0.091 [+0.037, +0.150] |
+| **Mean Dice** | **0.885 [0.875, 0.894]** | 0.823 [0.791, 0.852] | +0.061 [+0.031, +0.096] |
+
+- **The model generalizes, and scores higher on the newer data.** Not because of leakage (no kept
+  case matches an MSD image), and not because the 2023 labels are easier: on 47 MSD test scans
+  that are also in BraTS 2023, the 2023 labels give slightly *lower* Dice (−0.016). Tumors are
+  larger on BraTS 2023, but it scores higher within every size bin too, so the newer cases
+  themselves seem easier for it.
+- **The weak spots are the same:** ET Dice is 0.646 on the 136 cases with less than 5 mL of
+  enhancing tumor (0.632 on MSD test). Most of the 31 cases below a mean Dice of 0.5 are diffuse
+  tumors that barely enhance. Four of the six cases without enhancing tumor get a little false ET.
+- Size bins, subgroups by cohort and timepoint, the label check and the limits of this test are
+  in [RESULTS.md](docs/RESULTS.md#external-validation-brats-2023); data terms and conversion in
+  the [data card](docs/DATA.md#external-test-data-brats-2023-gli). The BraTS 2023 data is under
+  CC BY-NC 4.0 and is not redistributed: no BraTS 2023 images appear in this repository, the demo
+  or the website, only scores.
+
+```bash
+ROOT=C:/brats2023/ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData   # unzipped, outside the repo
+uv run --no-sync python -m brats_seg.external exclude --root $ROOT --mapping C:/brats2023/BraTS2023_2017_GLI_Mapping.xlsx
+uv run --no-sync python -m brats_seg.external evaluate --root $ROOT
+uv run --no-sync python -m brats_seg.external report --mapping C:/brats2023/BraTS2023_2017_GLI_Mapping.xlsx
+```
+
 ## Demo
 
 A Gradio app ([`brats_seg.app`](src/brats_seg/app.py)): upload four NIfTI sequences (FLAIR,
@@ -300,7 +346,7 @@ Timing, input limits and the CC BY-SA 4.0 terms for the weights and example case
 ### Project website
 
 A static site in [`site/`](site/) (https://fabianhaxhiaj22.github.io/BrainTumor-Segmentation/): what the project does, the test results, the
-story of the leaky split, and a viewer for four held-out test cases (BRATS_463 best, BRATS_131
+external validation on BraTS 2023 (scores only), the story of the leaky split, and a viewer for four held-out test cases (BRATS_463 best, BRATS_131
 median, BRATS_459 worst, BRATS_027 without enhancing tumor) with a slice slider, the four MRI
 sequences and the prediction and reference overlays. Nothing runs in the browser except drawing
 precomputed images (3.9 MB in total). The images are derived from MSD Task01 and shared under
@@ -316,9 +362,9 @@ python -m http.server 8000 --directory site   # preview on http://127.0.0.1:8000
 
 ## What I'd do next
 
-- **Train and test on BraTS 2023+ adult glioma data** (about 1250 cases, newer scanners), and
-  report the lesion-wise metrics the challenge uses since 2023. The code already maps BraTS
-  labels; data access is the open step.
+- **Train on BraTS 2023+ adult glioma data** (now tested on as external data, see above) and
+  report the lesion-wise metrics the challenge uses since 2023; look into the diffuse,
+  barely-enhancing tumors that are its main external failure.
 - **Fix the small-region weakness:** post-processing tuned on validation and an ET-weighted
   loss did not pass the decision rule; next are ET-centred patch sampling, test-time flips and
   a better rule for empty ET, which needs more empty-ET cases than validation has (for example
@@ -338,7 +384,7 @@ Python 3.12 · PyTorch · MONAI · nibabel · Gradio (demo) · uv · Ruff · pyt
 ```
 src/brats_seg/      package code (data pipeline, EDA, training, evaluation, demo)
 configs/            training configs (YAML)
-splits/             fixed train/val/test splits (case IDs only, no images)
+splits/             fixed train/val/test splits and the BraTS 2023 external case list (IDs only)
 tests/              pytest suite (synthetic volumes only, no patient data)
 docs/PLAN.md        milestones and manual setup steps
 docs/DATA.md        data card (source, license, labels, statistics)
@@ -361,9 +407,22 @@ annotated medical image dataset for the development and evaluation of segmentati
 arXiv:1902.09063 (2019); and the BraTS papers it derives from: B. H. Menze et al., *IEEE TMI*
 34(10), 2015; S. Bakas et al., *Scientific Data* 4, 170117 (2017).
 
-If you use BraTS data, cite the BraTS papers listed by the challenge organizers and follow
-the dataset's terms of use. This repository contains no imaging data, only case IDs in
-`splits/`.
+**BraTS 2023 GLI** is used only for the external test, under the post-challenge terms on
+Synapse ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), non-commercial use).
+No BraTS 2023 images, labels or slices are redistributed here or on the website: only case IDs
+([`splits/brats2023_external.json`](splits/brats2023_external.json)) and scores. Data used in
+this publication were obtained as part of the Brain Tumor Segmentation (BraTS) Challenge project
+through Synapse ID: [syn51156910](https://www.synapse.org/brats2023). Cite: A. Karargyris et al.,
+"Federated benchmarking of medical artificial intelligence with MedPerf", *Nature Machine
+Intelligence* 5, 799–810 (2023); U. Baid et al., "The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on
+Brain Tumor Segmentation and Radiogenomic Classification", arXiv:2107.02314 (2021); B. H. Menze
+et al., *IEEE TMI* 34(10), 1993–2024 (2015); S. Bakas et al., *Scientific Data* 4, 170117 (2017);
+and the data citations S. Bakas et al., "Segmentation Labels and Radiomic Features for the
+Pre-operative Scans of the TCGA-GBM collection" (doi:10.7937/K9/TCIA.2017.KLXWJJ1Q) and "… of the
+TCGA-LGG collection" (doi:10.7937/K9/TCIA.2017.GJQ7R0EF), The Cancer Imaging Archive (2017).
+Full list and the conversion details: [docs/DATA.md](docs/DATA.md#external-test-data-brats-2023-gli).
+
+This repository contains no imaging data, only case IDs in `splits/`.
 
 ## License
 

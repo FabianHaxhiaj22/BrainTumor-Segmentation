@@ -17,6 +17,9 @@ datasets/
 *.tar.gz
 *.npy
 *.npz
+# Dataset spreadsheets, e.g. the BraTS 2023 to 2017 mapping file (organizer data)
+*.xlsx
+*.xls
 
 # Model checkpoints and training outputs
 checkpoints/
